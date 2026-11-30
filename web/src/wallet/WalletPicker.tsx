@@ -1,19 +1,20 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import { WalletDiscovery } from './discovery';
+import { useWalletDiscovery } from './useWalletDiscovery';
 
-export function WalletPicker({ discovery: shared, disabled = false }: { discovery?: WalletDiscovery; disabled?: boolean }) {
-  const [discovery] = useState(() => shared ?? new WalletDiscovery(window));
-  const { wallets, selectedId } = useSyncExternalStore(discovery.subscribe, discovery.getSnapshot);
-  useEffect(() => {
-    discovery.start();
-    return discovery.stop;
-  }, [discovery]);
+export function WalletOverview() {
+  const state = useWalletDiscovery();
+  return <WalletPicker state={state} description="选择要查看的浏览器钱包。" />;
+}
+
+export function WalletPicker({ state, description, disabled }: {
+  state: ReturnType<typeof useWalletDiscovery>; description: string; disabled?: boolean;
+}) {
+  const { discovery, wallets, selectedId } = state;
   const selected = wallets.find((wallet) => wallet.id === selectedId);
 
   return (
     <section aria-labelledby="wallet-title">
       <h2 id="wallet-title">选择浏览器钱包</h2>
-      <p className="description">{shared ? '选择本次连接使用的钱包。' : '选择要查看的浏览器钱包。'}</p>
+      <p className="description">{description}</p>
       {wallets.length === 0 ? (
         <p className="wallet-empty">尚未发现钱包。请确认当前浏览器配置已安装并启用钱包扩展，允许其访问此页面，然后重新检测或刷新页面。</p>
       ) : (

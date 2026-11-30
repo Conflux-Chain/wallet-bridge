@@ -1,9 +1,11 @@
 import { OpenInBrowser } from '../OpenInBrowser';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { connectionAPI, ConnectionError, newID, type Connection, type Execution } from '../api/connections';
 import type { PageApproval, WalletOperation } from '../api/browser';
 import { WalletOperationNotice } from './WalletOperationNotice';
-import { WalletDiscovery, type DiscoveredWallet } from '../wallet/discovery';
+import type { DiscoveredWallet } from '../wallet/discovery';
+import { useWalletDiscovery } from '../wallet/useWalletDiscovery';
+import { WalletBrowserGuide } from '../wallet/WalletBrowserGuide';
 import { WalletPicker } from '../wallet/WalletPicker';
 import { walletState } from '../wallet/state';
 import { networks } from '../wallet/networks';
@@ -44,8 +46,8 @@ interface ConnectionPageProps {
 
 export function ConnectionPage({ id, approval, operation, refreshStatus }: ConnectionPageProps) {
   const call = useMemo(() => connectionAPI(id, approval), [id, approval]);
-  const [discovery] = useState(() => new WalletDiscovery(window));
-  const { wallets, selectedId } = useSyncExternalStore(discovery.subscribe, discovery.getSnapshot);
+  const walletDiscovery = useWalletDiscovery();
+  const { discovery, wallets, selectedId } = walletDiscovery;
   const wallet = wallets.find((item) => item.id === selectedId);
   const [request, setRequest] = useState<Connection>();
   const [execution, setExecution] = useState<Execution>();
@@ -235,8 +237,12 @@ export function ConnectionPage({ id, approval, operation, refreshStatus }: Conne
   const interrupted = execution?.phase === 'interrupted_ready' || execution?.phase === 'interrupted_calling';
   const canResume = interrupted || execution?.phase === 'calling' && execution.id === own.current;
   const recoveryAction = pending ? '已处理原钱包弹窗，继续连接' : '已处理原钱包弹窗，解除等待';
+  if (approval && !request && !message) return <main><p role="status">正在读取请求…</p></main>;
+  if (approval && pending && wallets.length === 0) {
+    return <main><WalletBrowserGuide discovery={discovery} proof={approval.proof} /></main>;
+  }
   return <main className="connection-page">
-    <header><h1>连接钱包</h1>{(!approval || pending) && <OpenInBrowser proof={approval?.proof} />}</header>
+    <header><h1>连接钱包</h1>{!approval && wallets.length === 0 && <OpenInBrowser />}</header>
     {request && <section aria-label="连接请求">
       <dl>
         <div><dt>调用方提供的名称</dt><dd>{request.clientName}</dd></div>
@@ -246,7 +252,7 @@ export function ConnectionPage({ id, approval, operation, refreshStatus }: Conne
       </dl>
     </section>}
     {pending && blocker && <WalletOperationNotice operation={blocker} />}
-    {pending && available && <WalletPicker discovery={discovery} disabled={busy} />}
+    {pending && available && <WalletPicker state={walletDiscovery} description="选择本次连接使用的钱包。" disabled={busy} />}
     <section aria-label="连接操作" aria-busy={busy}>
       {!!request && !pending && <h2>{request.state === 'pending' ? '连接请求已到期' : terminal[request.state]}</h2>}
       {pending && available && <>

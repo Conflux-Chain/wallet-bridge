@@ -237,7 +237,7 @@ func TestConnectionExecutionConcurrentOwnership(t *testing.T) {
 	for _, kind := range []string{"same claim", "different requests", "recovery"} {
 		t.Run(kind, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "data")
-			stores := []*Store{openTestStore(t, dir), openTestStore(t, dir)}
+			stores := competingStores(t, dir)
 			_, ref, now := executionFixture(t, stores[0], 0)
 			_, other, _ := executionFixture(t, stores[0], 1)
 			if kind == "recovery" {

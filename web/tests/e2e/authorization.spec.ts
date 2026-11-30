@@ -115,8 +115,10 @@ test('invalidated and malformed links fail without leaving secrets in the addres
   let exchanges = 0;
   page.on('request', (request) => { if (request.url().endsWith('/browser/authorize')) exchanges++; });
   await page.goto('/#authorize=malformed');
+  // The previous document shows the same error while the hashchange reload is pending.
+  // Observe only a boolean so a failure cannot print a real authorization URL.
+  await expect.poll(() => page.url() === origin + '/').toBe(true);
   await expect(page.getByRole('status')).toHaveText('授权链接已失效');
-  expect(page.url() === origin + '/').toBe(true);
   expect(exchanges).toBe(0);
 });
 

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { authorize, cli, connectionClient as client, waitingCLI } from './bridge';
+import { install } from './review-wallet-fixture';
 
 const first = '0x' + '1'.repeat(40);
 const second = '0x' + '2'.repeat(40);
@@ -94,6 +95,7 @@ test('wallet refusal can be retried before selecting and confirming the second a
 });
 
 test('target network uses the client name, a known network name, or the chain ID alone', async ({page}) => {
+  await install(page);
   await authorize(page);
   await expect(page.getByRole('status')).toHaveText('浏览器已授权');
   const cases = [

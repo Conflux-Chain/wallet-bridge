@@ -25,6 +25,7 @@ test('copied transaction link keeps one sender and accepts its late hash after r
     await install(second);
     await second.goto(url);
     await expect(send(second)).toBeEnabled();
+    await expect(second.getByRole('button', { name: '在系统默认浏览器继续' })).toHaveCount(0);
     await page.evaluate(() => { window.reviewWallet.chain = '0x1'; window.reviewWallet.event('chainChanged'); });
     await page.getByRole('button', { name: /切换到/ }).click();
     await expect(send(page)).toBeEnabled();
@@ -71,6 +72,10 @@ test('default browser receives the full link and rejection stays on the original
   const destination = await browser.newPage();
   try {
     await page.goto(url);
+    await expect(page.getByRole('heading', { name: '请在装有钱包的浏览器中继续' })).toBeVisible();
+    await expect(page.getByRole('button')).toHaveCount(2);
+    await expect(page.getByText('测试单笔交易', { exact: true })).toHaveCount(0);
+    await install(destination);
     await page.route('**/browser/open-request', async route => {
       const request = route.request();
       expect(request.postDataJSON()).toEqual({ kind: 'transaction', id });
@@ -82,12 +87,36 @@ test('default browser receives the full link and rejection stays on the original
     });
     await page.getByRole('button', { name: '在系统默认浏览器继续' }).click();
     await expect(destination.getByText('测试单笔交易', { exact: true })).toBeVisible();
+    await expect(destination.getByRole('button', { name: '在系统默认浏览器继续' })).toHaveCount(0);
     await destination.getByRole('button', { name: '拒绝这笔交易' }).click();
     await expect(destination.getByRole('status')).toHaveText('用户已拒绝');
-    await page.reload();
     await expect(page.getByRole('alert')).toContainText('请回到发起方查询原请求');
     expect((await connectionClient('transactions/' + id)).state).toBe('rejected');
   } finally { await destination.close(); }
+});
+
+test('one late EIP-6963 announcement opens the original transaction without sending', async ({ page, browser }) => {
+  const { id, url } = await issueLink(browser);
+  const before = await connectionClient('transactions/' + id);
+  await page.goto(url);
+  await expect(page.getByRole('button', { name: '复制完整链接' })).toBeVisible();
+  await page.evaluate(() => {
+    const provider = {
+      on() {}, removeListener() {},
+      async request({ method }: { method: string }) {
+        if (method === 'eth_chainId') return '0x47';
+        if (method === 'eth_accounts') return [];
+        throw new Error('Unexpected wallet call');
+      },
+    };
+    const info = { name: '测试钱包', rdns: 'test.wallet', uuid: crypto.randomUUID(), icon: '' };
+    dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail: { info, provider } }));
+  });
+  await expect(page.getByRole('button', { name: '授权访问账户' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '在系统默认浏览器继续' })).toHaveCount(0);
+  await expect(page.getByText('测试单笔交易', { exact: true })).toBeVisible();
+  expect(page.url() === url).toBe(true);
+  expect(await connectionClient('transactions/' + id)).toEqual(before);
 });
 
 test('declining in the wallet closes the scoped request with no hash', async ({ page, browser }) => {
