@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { TransactionReview } from '../api/transactions';
-import { WalletDiscovery, type DiscoveredWallet } from '../wallet/discovery';
+import type { WalletDiscovery, DiscoveredWallet } from '../wallet/discovery';
 import { networks } from '../wallet/networks';
 import { walletState } from '../wallet/state';
 import type { ReviewExecution } from './useReviewExecution';
@@ -11,13 +11,9 @@ function matchingWallets(discovery: WalletDiscovery, binding: TransactionReview[
   return wallets.filter(wallet => wallet.info && wallet.info.name === binding.name && wallet.info.rdns === binding.rdns);
 }
 
-export function TransactionWallet({ review, execution, canSend }: { review: TransactionReview; execution?: ReviewExecution; canSend: boolean }) {
-  const [discovery] = useState(() => new WalletDiscovery(window));
-  useSyncExternalStore(discovery.subscribe, discovery.getSnapshot);
-  useEffect(() => {
-    discovery.start();
-    return discovery.stop;
-  }, [discovery]);
+export function TransactionWallet({ review, execution, canSend, discovery }: {
+  review: TransactionReview; execution?: ReviewExecution; canSend: boolean; discovery: WalletDiscovery;
+}) {
   const matches = matchingWallets(discovery, review.wallet);
   return <section className="wallet-check" aria-labelledby="wallet-check">
     <h2 id="wallet-check">钱包状态核对</h2>

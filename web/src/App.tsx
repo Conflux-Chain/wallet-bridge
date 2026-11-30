@@ -3,7 +3,7 @@ import { checkStatus, logout } from './api/browser';
 import type { View } from './api/browser';
 import { WalletOperationNotice } from './connection/WalletOperationNotice';
 import { ConnectionPage } from './connection/ConnectionPage';
-import { WalletPicker } from './wallet/WalletPicker';
+import { WalletOverview } from './wallet/WalletPicker';
 import { TransactionPage } from './transaction/TransactionPage';
 import { PendingRequests } from './PendingRequests';
 import { OpenInBrowser } from './OpenInBrowser';
@@ -142,7 +142,7 @@ export function App({ initial }: { initial: Promise<View> }) {
           </div>
         )}
       </section>
-      {(authorized || view.kind === 'preview') && <WalletPicker />}
+      {(authorized || view.kind === 'preview') && <WalletOverview />}
       <footer>
         <p>私钥由浏览器钱包保管。</p>
         <p>打开调用方提供的连接链接可核对请求并连接钱包。</p>

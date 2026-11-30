@@ -12,7 +12,9 @@ test('a fresh wallet browser receives the same connection and confirms only once
   const paths: string[] = [];
   page.on('request', request => paths.push(new URL(request.url()).pathname));
   await page.goto(url);
-  await expect(page.getByText('Scoped CLI', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '请在装有钱包的浏览器中继续' })).toBeVisible();
+  await expect(page.getByText('Scoped CLI', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button')).toHaveCount(2);
   expect(page.url() === url).toBe(true);
   await expect(page.getByRole('link', { name: '浏览器授权管理' })).toHaveCount(0);
 
@@ -51,8 +53,7 @@ test('a fresh wallet browser receives the same connection and confirms only once
     await wallet.getByRole('button', { name: '授权访问账户' }).click();
     await wallet.getByRole('button', { name: '切换到 0x47' }).click();
     await wallet.getByRole('combobox').selectOption(account);
-    await page.getByRole('button', { name: '重新检查请求' }).click();
-    await expect(page.getByText('此请求已有连接操作，请在原页面核对进度。')).toBeVisible();
+    await expect(page.getByRole('button', { name: '复制完整链接' })).toBeVisible();
     await wallet.getByRole('button', { name: '同意连接' }).click();
     await expect(wallet.getByRole('heading', { name: '已同意连接' })).toBeVisible();
     await expect(page.getByRole('status')).toContainText('本次连接已结束或已到期');
@@ -66,6 +67,31 @@ test('a fresh wallet browser receives the same connection and confirms only once
   } finally {
     await destination.close();
   }
+});
+
+test('copy preserves the full approval link and late legacy injection reveals its connection', async ({ page }) => {
+  const { id, url } = await pendingLink();
+  const before = await connectionClient('connections/' + id);
+  // Keep the approval URL inside this test browser instead of writing to the host clipboard.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: {
+      writeText: async (text: string) => { document.documentElement.dataset.copiedExactUrl = String(text === location.href); },
+    } });
+  });
+  await page.goto(url);
+  await page.getByRole('button', { name: '复制完整链接' }).click();
+  await expect(page.getByRole('status')).toHaveText('已复制完整链接。');
+  expect(await page.evaluate(() => document.documentElement.dataset.copiedExactUrl)).toBe('true');
+  await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error('Clipboard denied'); }; });
+  await page.getByRole('button', { name: '复制完整链接' }).click();
+  expect(await page.getByRole('textbox', { name: '请手动复制以下完整链接' }).inputValue() === url).toBe(true);
+  await page.evaluate(() => {
+    Object.defineProperty(window, 'ethereum', { value: { request() {}, on() {}, removeListener() {} } });
+  });
+  await expect(page.getByRole('radio', { name: /浏览器注入钱包/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: '复制完整链接' })).toHaveCount(0);
+  expect(page.url() === url).toBe(true);
+  expect(await connectionClient('connections/' + id)).toEqual(before);
 });
 
 test('refresh keeps the original link and rejection closes it for later visits', async ({ page }) => {

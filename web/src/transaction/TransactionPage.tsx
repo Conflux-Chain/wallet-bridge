@@ -2,6 +2,9 @@ import { OpenInBrowser } from '../OpenInBrowser';
 import { useCallback, useEffect, useState } from 'react';
 import { readTransaction, rejectTransaction, TransactionReadError, type TransactionReceipt, type TransactionReview } from '../api/transactions';
 import { networks } from '../wallet/networks';
+import type { WalletDiscovery } from '../wallet/discovery';
+import { useWalletDiscovery } from '../wallet/useWalletDiscovery';
+import { WalletBrowserGuide } from '../wallet/WalletBrowserGuide';
 import { TransactionWallet } from './TransactionWallet';
 import { WalletReport } from './WalletReport';
 import type { PageApproval, WalletOperation } from '../api/browser';
@@ -39,8 +42,8 @@ function Fee({ label, value, unit }: { label: string; value?: string; unit: stri
   </>}</dd></div>;
 }
 
-function ReviewDetails({ review, execution, blocker, canSend }: {
-  review: TransactionReview; execution?: ReviewExecution; blocker?: WalletOperation; canSend: boolean;
+function ReviewDetails({ review, execution, blocker, canSend, discovery }: {
+  review: TransactionReview; execution?: ReviewExecution; blocker?: WalletOperation; canSend: boolean; discovery: WalletDiscovery;
 }) {
   const tx = review.transaction;
   const network = networks.get(tx.chainId);
@@ -79,7 +82,7 @@ function ReviewDetails({ review, execution, blocker, canSend }: {
           <Fee label="最高优先费 · maxPriorityFeePerGas" value={tx.maxPriorityFeePerGas} unit="最小单位 / gas" /></>}
     </dl></section>
     {(review.state === 'pending' || execution?.sending) && <div hidden={review.state !== 'pending'}>
-      <TransactionWallet key={execution?.recoveredId} review={review} execution={blocker ? undefined : execution} canSend={canSend} />
+      <TransactionWallet key={execution?.recoveredId} discovery={discovery} review={review} execution={blocker ? undefined : execution} canSend={canSend} />
     </div>}
     <section aria-labelledby="request-record"><h2 id="request-record">请求记录</h2>
       <dl className="review-fields"><div><dt>请求 ID</dt><dd><code>{review.id}</code></dd></div>
@@ -126,6 +129,7 @@ export function TransactionPage({ id, grant, approval, canReject, canCoordinate,
   const [rejecting, setRejecting] = useState(false);
   const [rejectUnconfirmed, setRejectUnconfirmed] = useState(false);
   const [receipt, setReceipt] = useState<TransactionReceipt>();
+  const { discovery, wallets } = useWalletDiscovery();
   const onReceipt = useCallback((result: TransactionReceipt) => {
     if (result.id !== id) return;
     if (approval) setReceipt(previous => {
@@ -176,7 +180,13 @@ export function TransactionPage({ id, grant, approval, canReject, canCoordinate,
       setRejecting(false);
     }
   }
+  const report = canReject && <WalletReport request={id} grant={grant} approval={approval} onReceipt={onReceipt} />;
+  if (approval && !receipt && !error && !review) return <main>{report}<p role="status">正在读取交易…</p></main>;
+  if (approval && !receipt && !execution.sending && review?.state === 'pending' && wallets.length === 0) {
+    return <main>{report}<WalletBrowserGuide discovery={discovery} proof={approval.proof} /></main>;
+  }
   return <main className="transaction-page">
+    {report}
     <header><a className="review-brand" href={approval ? undefined : '/'}><span className="brand-mark" aria-hidden="true">W</span>Wallet Bridge</a>
       {(!approval || (!receipt && review?.state === 'pending')) && <OpenInBrowser proof={approval?.proof} />}
       <div className="review-title"><h1>交易审阅</h1><div className="actions">
@@ -186,7 +196,6 @@ export function TransactionPage({ id, grant, approval, canReject, canCoordinate,
       </div></div>
     </header>
     {rejectUnconfirmed && review?.state === 'pending' && <p role="status">请求仍待审批，可以再次拒绝。</p>}
-    {canReject && <WalletReport request={id} grant={grant} approval={approval} onReceipt={onReceipt} />}
     {receipt ? <section aria-label="交易结果">
       <h2 role="status">{requestStates[receipt.state]}</h2>
       {receipt.state === 'awaiting_wallet' && <p>{execution.sendInterrupted ?
@@ -197,7 +206,7 @@ export function TransactionPage({ id, grant, approval, canReject, canCoordinate,
       {receipt.state === 'uncertain' && <p>交易可能已广播，请回到发起方按原请求 ID 查询。</p>}
       <dl><div><dt>请求 ID</dt><dd><code>{id}</code></dd></div>
         {receipt.txHash && <div><dt>交易 hash</dt><dd><CopyValue value={receipt.txHash} label="交易 hash" /></dd></div>}</dl>
-    </section> : error ? <p role="alert">{error}</p> : review ? <ReviewDetails review={review} execution={watch ? execution : undefined} blocker={blocker} canSend={canReject && canCoordinate} /> :
+    </section> : error ? <p role="alert">{error}</p> : review ? <ReviewDetails discovery={discovery} review={review} execution={watch ? execution : undefined} blocker={blocker} canSend={canReject && canCoordinate} /> :
       <p role="status">{rejectUnconfirmed ? '正在核对拒绝结果…' : '正在读取交易…'}</p>}
   </main>;
 }
