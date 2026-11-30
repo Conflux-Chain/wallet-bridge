@@ -1,4 +1,4 @@
-import { browserRequest } from './browser';
+import { browserRequest, type PageApproval } from './browser';
 
 export interface ReviewProgress {
   phase: 'unclaimed' | 'ready' | 'calling' | 'interrupted_ready' | 'interrupted_calling' | 'finished';
@@ -14,19 +14,19 @@ export class ReviewCommandError extends Error {}
 
 const path = (transaction: string) => 'browser/transactions/' + transaction + '/execution';
 
-export async function observeReview(transaction: string): Promise<ReviewProgress> {
-  const response = await browserRequest(path(transaction));
+export async function observeReview(transaction: string, approval?: PageApproval): Promise<ReviewProgress> {
+  const response = await browserRequest(path(transaction), undefined, approval);
   if (!response.ok) throw new Error('无法读取审阅进度。');
   return response.json();
 }
 
-export async function changeReview(transaction: string, command: Command): Promise<ReviewProgress & { invoke: boolean }> {
-  return postReviewCommand(path(transaction), command);
+export async function changeReview(transaction: string, command: Command, approval?: PageApproval): Promise<ReviewProgress & { invoke: boolean }> {
+  return postReviewCommand(path(transaction), command, approval);
 }
 
-export async function postReviewCommand<T>(endpoint: string, body: object): Promise<T> {
+export async function postReviewCommand<T>(endpoint: string, body: object, approval?: PageApproval): Promise<T> {
   async function submit() {
-    const response = await browserRequest(endpoint, body);
+    const response = await browserRequest(endpoint, body, approval);
     if (!response.ok) {
       if (response.status >= 500) throw new Error('服务暂时不可用。');
       throw new ReviewCommandError((await response.json()).code);
@@ -41,9 +41,6 @@ export async function postReviewCommand<T>(endpoint: string, body: object): Prom
   }
 }
 
-export function interruptReview(transaction: string, id: string) {
-  void fetch('/api/v1/' + path(transaction), {
-    method: 'POST', credentials: 'same-origin', mode: 'same-origin', redirect: 'error', keepalive: true,
-    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'interrupt', id }),
-  }).catch(() => {});
+export function interruptReview(transaction: string, id: string, approval?: PageApproval) {
+  void browserRequest(path(transaction), { action: 'interrupt', id }, approval, true).catch(() => {});
 }

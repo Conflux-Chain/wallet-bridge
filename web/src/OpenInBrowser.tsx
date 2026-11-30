@@ -14,7 +14,7 @@ export function OpenInBrowser({ proof }: { proof?: string }) {
     inFlight.current = true;
     setState('opening');
     try {
-      const response = await browserRequest('browser/open-request', { kind, id }, proof);
+      const response = await browserRequest('browser/open-request', { kind, id }, proof ? { proof } : undefined);
       setState(response.status === 204 ? 'opened' : 'error');
     } catch {
       setState('error');

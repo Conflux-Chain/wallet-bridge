@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
+import { trialApprovalLink } from './trial-approval-link.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const os = process.platform === 'win32' ? 'windows' : process.platform;
@@ -14,6 +15,7 @@ const temporary = await mkdtemp(join(tmpdir(), 'wallet-bridge-review-'));
 const directory = join(temporary, 'data');
 const cli = (...args) => execFileSync(binary, [...args, '--data-dir', directory], { encoding: 'utf8', windowsHide: true }).trim();
 const origin = 'http://127.0.0.1:18765';
+const scoped = process.argv.includes('--scoped');
 const newID = () => randomBytes(16).toString('hex');
 
 async function post(path, body, headers) {
@@ -44,7 +46,7 @@ async function sampleSession() {
 
 async function selectedSession(signal) {
   const request = JSON.parse(cli('connect', '--no-open', '--no-wait', '--json', '--chain-id', '71', '--client-name', '钱包核对示例'));
-  const link = new URL(cli('ui', '--print-url'));
+  const link = scoped ? await trialApprovalLink(directory, 'connection', request.id) : new URL(cli('ui', '--print-url'));
   link.searchParams.set('connection', request.id);
   console.log('在装有钱包的 Chrome 测试配置中打开连接链接，选择钱包并同意连接。');
   console.log(link.href);
@@ -68,6 +70,7 @@ async function previewURL(withWallet, signal) {
   const request = JSON.parse(cli('transaction', 'send', '--session-id', sessionId, '--from', account,
     '--chain-id', chainId, '--client-name', '示例 CLI', ...fields, '--no-open', '--no-wait', '--json'));
   console.log('Session ID:', sessionId);
+  if (scoped) return trialApprovalLink(directory, 'transaction', request.id);
   const link = new URL(withWallet ? request.url : cli('ui', '--print-url'));
   link.searchParams.set('transaction', request.id);
   return link;
@@ -86,10 +89,12 @@ try {
   const url = await previewURL(withWallet, stop.signal);
   console.log('交易请求 ID:', url.searchParams.get('transaction'));
   console.log('临时数据目录:', directory);
-  console.log(withWallet ? '在刚完成连接的浏览器配置中打开交易链接。' : '在 Chrome 无痕窗口打开以下一次性链接。刷新或重开时使用地址栏中保留的普通链接。');
+  if (scoped) console.log('在装有钱包的浏览器中打开以下完整交易链接，核对交易。');
+  else console.log(withWallet ? '在刚完成连接的浏览器配置中打开交易链接。' : '在 Chrome 无痕窗口打开以下一次性链接。刷新或重开时使用地址栏中保留的普通链接。');
   if (withWallet) console.log('在钱包中最终确认会广播测试网交易并消耗测试币支付 gas。仅体验弹窗时，请在钱包内拒绝。');
   console.log(url.href);
   await terminal.question('查看结束后，回到终端按 Enter 停止服务。\n', { signal: stop.signal });
+  if (scoped) console.log(cli('transaction', 'get', url.searchParams.get('transaction'), '--json'));
 } catch (error) {
   if (!stop.signal.aborted) throw error;
 } finally {

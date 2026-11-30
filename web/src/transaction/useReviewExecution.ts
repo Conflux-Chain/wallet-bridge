@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { newID } from '../api/connections';
 import { changeReview, interruptReview, observeReview, postReviewCommand, ReviewCommandError, type ReviewProgress } from '../api/transaction-execution';
-import type { TransactionReview } from '../api/transactions';
+import type { PageApproval } from '../api/browser';
+import type { TransactionReceipt, TransactionReview } from '../api/transactions';
 import { retainReport } from './WalletReport';
 
 interface Owner { id: string; lastCall?: string }
 type Operation = { kind: 'prepare' | 'recover' | 'send' };
 
-export function useReviewExecution(transaction: string, watch: 'pending' | 'terminal' | undefined) {
+export function useReviewExecution(transaction: string, watch: 'pending' | 'terminal' | undefined,
+  approval: PageApproval | undefined, onReceipt: (receipt: TransactionReceipt) => void) {
   const owner = useRef<Owner | undefined>(undefined);
   const live = useRef(false);
   const working = useRef<Operation | undefined>(undefined);
@@ -16,11 +18,12 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
   const [progress, setProgress] = useState<ReviewProgress>();
   const [revision, setRevision] = useState(0);
   const [recoveredId, setRecoveredId] = useState('');
+  const [sendInterrupted, setSendInterrupted] = useState(false);
   useEffect(() => {
     live.current = true;
     function leave() {
       live.current = false;
-      if (owner.current) interruptReview(transaction, owner.current.id);
+      if (owner.current) interruptReview(transaction, owner.current.id, approval);
       owner.current = undefined;
     }
     function restore(event: PageTransitionEvent) { if (event.persisted) location.reload(); }
@@ -29,10 +32,11 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
     const timer = window.setInterval(async () => {
       const current = owner.current;
       if (!current) return;
-      try { await changeReview(transaction, { action: 'heartbeat', id: current.id }); }
+      try { await changeReview(transaction, { action: 'heartbeat', id: current.id }, approval); }
       catch (error) {
         if (current === owner.current && error instanceof ReviewCommandError) {
           owner.current = undefined;
+          if (working.current?.kind === 'send') setSendInterrupted(true);
           setRevision(n => n + 1);
         }
       }
@@ -43,14 +47,14 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
       window.removeEventListener('pagehide', leave);
       window.removeEventListener('pageshow', restore);
     };
-  }, [transaction]);
+  }, [transaction, approval]);
 
   useEffect(() => {
     if (!watch) { setProgress(undefined); return; }
     let active = true;
     let timer: number;
     async function poll() {
-      const next = await observeReview(transaction).catch(() => undefined);
+      const next = await observeReview(transaction, approval).catch(() => undefined);
       if (!active) return;
       setProgress(next);
       if (watch === 'pending' || !next || next.phase === 'calling' || next.phase === 'interrupted_calling') {
@@ -59,7 +63,7 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
     }
     void poll();
     return () => { active = false; window.clearTimeout(timer); };
-  }, [transaction, watch, revision]);
+  }, [transaction, watch, revision, approval]);
 
   async function run(work: (operation: Operation) => Promise<string>, kind: Operation['kind'] = 'prepare') {
     if (!live.current || (working.current && (kind !== 'recover' || working.current.kind === 'recover'))) return;
@@ -72,7 +76,7 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
       if (live.current && working.current === operation) setMessage(result);
     } catch (error) {
       if (working.current !== operation) return;
-      if (owner.current) interruptReview(transaction, owner.current.id);
+      if (owner.current) interruptReview(transaction, owner.current.id, approval);
       owner.current = undefined;
       if (live.current) {
         setMessage(error instanceof ReviewCommandError && error.message === 'wallet_busy'
@@ -88,10 +92,10 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
 
   async function acquire(operation: Operation, previousId?: string) {
     const lease = previousId ? { id: newID() } : owner.current ?? { id: newID() };
-    const result = await changeReview(transaction, { action: previousId ? 'recover' : 'claim', id: lease.id, previousId })
-      .catch(error => { if (!(error instanceof ReviewCommandError)) interruptReview(transaction, lease.id); throw error; });
+    const result = await changeReview(transaction, { action: previousId ? 'recover' : 'claim', id: lease.id, previousId }, approval)
+      .catch(error => { if (!(error instanceof ReviewCommandError)) interruptReview(transaction, lease.id, approval); throw error; });
     if (!live.current || working.current !== operation) {
-      interruptReview(transaction, lease.id);
+      interruptReview(transaction, lease.id, approval);
       throw new Error('Review interrupted');
     }
     setProgress(result);
@@ -108,7 +112,7 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
       const lease = await acquire(operation);
       if (!lease) throw new Error('Review unavailable');
       const callId = newID();
-      const permit = await changeReview(transaction, { action: 'begin_preparation', id: lease.id, previousId: lease.lastCall, callId });
+      const permit = await changeReview(transaction, { action: 'begin_preparation', id: lease.id, previousId: lease.lastCall, callId }, approval);
       lease.lastCall = callId;
       try {
         if (!live.current || working.current !== operation || owner.current !== lease || !permit.invoke || permit.phase !== 'calling') {
@@ -117,7 +121,7 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
         return await walletCall();
       } finally {
         // The original popup can settle after cancellation, navigation or recovery.
-        await changeReview(transaction, { action: 'return_preparation', id: lease.id, callId });
+        await changeReview(transaction, { action: 'return_preparation', id: lease.id, callId }, approval);
       }
     });
   }
@@ -133,7 +137,8 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
 
   function acknowledge() {
     return run(async () => {
-      await postReviewCommand('browser/transactions/' + transaction + '/acknowledge', {});
+      const receipt = await postReviewCommand<TransactionReceipt>('browser/transactions/' + transaction + '/acknowledge', {}, approval);
+      if (approval) onReceipt(receipt);
       return '已解除原发送弹窗的占用。';
     }, 'recover');
   }
@@ -150,14 +155,16 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
       const { from: account, chainId } = review.transaction;
       const permit = await postReviewCommand<{ invoke: boolean; transaction?: TransactionReview['transaction'] }>(
         'browser/transactions/' + transaction + '/send',
-        { id: lease.id, previousCallId: lease.lastCall, callId, wallet: review.wallet, account, chainId });
+        { id: lease.id, previousCallId: lease.lastCall, callId, wallet: review.wallet, account, chainId }, approval);
       let result: { txHash: string } | { errorCode: number } = { errorCode: 0 };
       if (permit.invoke === true && permit.transaction && ownsReview()) {
         const stillCurrent = await checkWallet();
-        const confirmed = stillCurrent && await changeReview(transaction, { action: 'heartbeat', id: lease.id }).catch(() => undefined);
+        const confirmed = stillCurrent && await changeReview(transaction, { action: 'heartbeat', id: lease.id }, approval).catch(() => undefined);
         if (confirmed?.phase === 'calling' && stillCurrent?.() && ownsReview()) {
           try {
-            const hash = await invoke(permit.transaction);
+            const walletResult = invoke(permit.transaction);
+            if (approval) onReceipt({ id: transaction, state: 'awaiting_wallet' });
+            const hash = await walletResult;
             if (typeof hash === 'string' && /^0x[0-9a-fA-F]{64}$/.test(hash)) result = { txHash: hash };
           } catch (error) {
             const code = (error as { code?: number } | null)?.code;
@@ -165,13 +172,13 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
           }
         }
       }
-      retainReport(transaction, lease.id, callId, result);
+      retainReport(transaction, lease.id, callId, result, approval?.pageKey);
       if (owner.current === lease) owner.current = undefined;
       return '';
     }, 'send');
   }
   return { progress, owned: !!owner.current, busy, recovering: working.current?.kind === 'recover',
-    sending: working.current?.kind === 'send', recoveredId, available, message, prepare, recover, send, acknowledge };
+    sending: working.current?.kind === 'send', sendInterrupted, recoveredId, available, message, prepare, recover, send, acknowledge };
 }
 
 export type ReviewExecution = ReturnType<typeof useReviewExecution>;

@@ -1,10 +1,10 @@
 import { OpenInBrowser } from '../OpenInBrowser';
 import { useCallback, useEffect, useState } from 'react';
-import { readTransaction, rejectTransaction, TransactionReadError, type TransactionReview } from '../api/transactions';
+import { readTransaction, rejectTransaction, TransactionReadError, type TransactionReceipt, type TransactionReview } from '../api/transactions';
 import { networks } from '../wallet/networks';
 import { TransactionWallet } from './TransactionWallet';
 import { WalletReport } from './WalletReport';
-import type { WalletOperation } from '../api/browser';
+import type { PageApproval, WalletOperation } from '../api/browser';
 import { WalletOperationNotice } from '../connection/WalletOperationNotice';
 import { useReviewExecution, type ReviewExecution } from './useReviewExecution';
 import { requestStates } from '../requestStates';
@@ -117,25 +117,35 @@ function ExecutionNotice({ execution, pending, blocked }: { execution: ReviewExe
   return hint ? <p aria-live="polite">{hint}</p> : null;
 }
 
-export function TransactionPage({ id, grant, canReject, canCoordinate, operation }: {
-  id: string; grant: string; canReject: boolean; canCoordinate: boolean; operation?: WalletOperation;
+export function TransactionPage({ id, grant, approval, canReject, canCoordinate, operation }: {
+  id: string; grant?: string; approval?: PageApproval; canReject: boolean; canCoordinate: boolean; operation?: WalletOperation;
 }) {
   const [review, setReview] = useState<TransactionReview>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [rejecting, setRejecting] = useState(false);
   const [rejectUnconfirmed, setRejectUnconfirmed] = useState(false);
-  const refresh = useCallback(() => setAttempt(n => n + 1), []);
-  const watch = canCoordinate && review ? (review.state === 'pending' ? 'pending' : 'terminal') : undefined;
-  const execution = useReviewExecution(id, watch);
+  const [receipt, setReceipt] = useState<TransactionReceipt>();
+  const onReceipt = useCallback((result: TransactionReceipt) => {
+    if (result.id !== id) return;
+    if (approval) setReceipt(previous => {
+      // A delayed acknowledgement may still say uncertain after the hash was received.
+      if (previous?.state === 'sent' || previous?.state === 'rejected') return previous;
+      return result;
+    });
+    else setAttempt(n => n + 1);
+  }, [id, approval]);
+  const watch = canCoordinate && review && !receipt ? (review.state === 'pending' ? 'pending' : 'terminal') : undefined;
+  const execution = useReviewExecution(id, watch, approval, onReceipt);
+  const pauseRead = rejecting || !!receipt || (!!approval && execution.sending);
   const blocker = operation?.kind === 'transaction' && operation.id === id ? undefined : operation;
   useEffect(() => {
-    if (rejecting) return;
+    if (pauseRead) return;
     let live = true;
     let timer: number | undefined;
     async function refresh() {
       try {
-        const next = await readTransaction(id);
+        const next = await readTransaction(id, approval);
         if (!live) return;
         setReview(next);
         setError('');
@@ -148,14 +158,15 @@ export function TransactionPage({ id, grant, canReject, canCoordinate, operation
     }
     void refresh();
     return () => { live = false; window.clearTimeout(timer); };
-  }, [id, attempt, rejecting]);
+  }, [id, attempt, pauseRead, approval]);
 
   async function reject() {
     if (!canReject || rejecting || review?.state !== 'pending') return;
     setRejecting(true);
     setRejectUnconfirmed(false);
     try {
-      await rejectTransaction(id);
+      const result = await rejectTransaction(id, approval);
+      if (approval) onReceipt(result);
     } catch {
       setRejectUnconfirmed(true);
     } finally {
@@ -166,17 +177,27 @@ export function TransactionPage({ id, grant, canReject, canCoordinate, operation
     }
   }
   return <main className="transaction-page">
-    <header><a className="review-brand" href="/"><span className="brand-mark" aria-hidden="true">W</span>Wallet Bridge</a>
-      <OpenInBrowser />
+    <header><a className="review-brand" href={approval ? undefined : '/'}><span className="brand-mark" aria-hidden="true">W</span>Wallet Bridge</a>
+      {(!approval || (!receipt && review?.state === 'pending')) && <OpenInBrowser proof={approval?.proof} />}
       <div className="review-title"><h1>交易审阅</h1><div className="actions">
-        <button type="button" className="secondary" disabled={rejecting} onClick={() => setAttempt(n => n + 1)}>刷新状态</button>
-        {canReject && review?.state === 'pending' &&
+        {!receipt && <button type="button" className="secondary" disabled={rejecting} onClick={() => setAttempt(n => n + 1)}>刷新状态</button>}
+        {canReject && !receipt && review?.state === 'pending' && !(approval && execution.sending) &&
           <button type="button" className="secondary" disabled={rejecting} onClick={reject}>{rejecting ? '正在提交拒绝决定…' : '拒绝这笔交易'}</button>}
       </div></div>
     </header>
     {rejectUnconfirmed && review?.state === 'pending' && <p role="status">请求仍待审批，可以再次拒绝。</p>}
-    {canReject && <WalletReport request={id} grant={grant} refresh={refresh} />}
-    {error ? <p role="alert">{error}</p> : review ? <ReviewDetails review={review} execution={watch ? execution : undefined} blocker={blocker} canSend={canReject && canCoordinate} /> :
+    {canReject && <WalletReport request={id} grant={grant} approval={approval} onReceipt={onReceipt} />}
+    {receipt ? <section aria-label="交易结果">
+      <h2 role="status">{requestStates[receipt.state]}</h2>
+      {receipt.state === 'awaiting_wallet' && <p>{execution.sendInterrupted ?
+        '钱包调用已中断。请先处理原钱包弹窗，再解除占用。' : '请保留此标签页，在钱包中核对交易并确认或拒绝。'}</p>}
+      {receipt.state === 'awaiting_wallet' && execution.sendInterrupted && <button disabled={execution.recovering}
+        onClick={execution.acknowledge}>已处理钱包弹窗，解除占用</button>}
+      {receipt.state === 'awaiting_wallet' && execution.message && <p aria-live="polite">{execution.message}</p>}
+      {receipt.state === 'uncertain' && <p>交易可能已广播，请回到发起方按原请求 ID 查询。</p>}
+      <dl><div><dt>请求 ID</dt><dd><code>{id}</code></dd></div>
+        {receipt.txHash && <div><dt>交易 hash</dt><dd><CopyValue value={receipt.txHash} label="交易 hash" /></dd></div>}</dl>
+    </section> : error ? <p role="alert">{error}</p> : review ? <ReviewDetails review={review} execution={watch ? execution : undefined} blocker={blocker} canSend={canReject && canCoordinate} /> :
       <p role="status">{rejectUnconfirmed ? '正在核对拒绝结果…' : '正在读取交易…'}</p>}
   </main>;
 }

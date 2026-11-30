@@ -1,4 +1,4 @@
-import { browserRequest } from './browser';
+import { browserRequest, type PageApproval } from './browser';
 
 export interface TransactionReview {
   id: string;
@@ -16,14 +16,18 @@ export interface TransactionReview {
 }
 
 export class TransactionReadError extends Error {}
+export type TransactionReceipt = Pick<TransactionReview, 'id' | 'state' | 'txHash'>;
 
-export async function rejectTransaction(id: string) {
-  const response = await browserRequest('browser/transactions/' + id + '/reject', {});
+export async function rejectTransaction(id: string, approval?: PageApproval): Promise<TransactionReceipt> {
+  const response = await browserRequest('browser/transactions/' + id + '/reject', {}, approval);
   if (!response.ok) throw new Error('拒绝结果尚未确认');
+  return response.json();
 }
 
-export async function readTransaction(id: string): Promise<TransactionReview> {
-  const response = await browserRequest('browser/transactions/' + id);
+export async function readTransaction(id: string, approval?: PageApproval): Promise<TransactionReview> {
+  const response = await browserRequest('browser/transactions/' + id, undefined, approval && { proof: approval.proof });
+  if (approval && response.status === 410) throw new TransactionReadError('本次交易已结束、已交给钱包或已到期。请回到发起方查询原请求。');
+  if (approval && response.status === 401) throw new TransactionReadError('审批链接无效。请从发起方重新复制完整交易链接。');
   if (response.status === 401) throw new TransactionReadError('浏览器授权已失效。请运行 wallet-bridge ui 重新授权，再打开原链接。');
   if (response.status === 404) throw new TransactionReadError('找不到这笔交易，请核对调用方提供的原链接。');
   if (!response.ok) throw new TransactionReadError('暂时无法读取交易，请检查本机服务。');

@@ -19,7 +19,7 @@ const messages = {
   unavailable: ['暂时无法确认服务状态', '请确认本机服务正在运行，然后重新检查。需要启动服务时运行 wallet-bridge service ensure。'],
   'cookie-error': ['无法保存浏览器授权', '请确认当前浏览器允许本机网站保存 cookie，然后重新获取授权链接。'],
   preview: ['开发预览', '当前地址仅用于预览页面。完整授权流程请运行 wallet-bridge ui，并访问本地服务提供的页面。'],
-} satisfies Record<Exclude<View['kind'], 'authorized' | 'connection-approval' | 'invalid-approval'>, [string, string]>;
+} satisfies Record<Exclude<View['kind'], 'authorized' | 'scoped' | 'invalid-approval'>, [string, string]>;
 
 function date(value: string) { return new Date(value).toLocaleString(); }
 
@@ -67,10 +67,11 @@ export function App({ initial }: { initial: Promise<View> }) {
   }, [expiresAt, perform]);
 
   if (view.kind === 'invalid-approval') {
-    return <main><h1>审批链接无效</h1><p>请从发起连接的工具重新复制完整审批链接。</p></main>;
+    return <main><h1>审批链接无效</h1><p>请从发起请求的工具重新复制完整审批链接。</p></main>;
   }
-  if (view.kind === 'connection-approval') {
-    return <ConnectionPage key={view.id} id={view.id} approval={view.approval} />;
+  if (view.kind === 'scoped') {
+    return view.target === 'connection' ? <ConnectionPage key={view.id} id={view.id} approval={view.approval} /> :
+      <TransactionPage key={view.id} id={view.id} approval={view.approval} canReject canCoordinate />;
   }
   const authorized = view.kind === 'authorized';
   const [title, description] = authorized

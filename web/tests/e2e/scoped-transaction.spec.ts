@@ -1,0 +1,105 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+import { cli, connectionClient, origin } from './bridge';
+import { install } from './review-wallet-fixture';
+import { createReview } from './transaction-fixture';
+
+const hash = '0x' + '71'.repeat(32);
+const send = (page: Page) => page.getByRole('button', { name: '在钱包中确认并发送' });
+const sends = (page: Page) => page.evaluate(() => window.reviewWallet.sends.length);
+
+async function issueLink(browser: Browser) {
+  const setup = await browser.newPage();
+  try {
+    const id = await createReview(setup, '0x47', { value: '13', data: '0x0001' }, '测试单笔交易');
+    const { url } = await connectionClient('control/approval-links', { kind: 'transaction', id });
+    return { id, url: url as string };
+  } finally { await setup.close(); }
+}
+
+test('copied transaction link keeps one sender and accepts its late hash after restart', async ({ page, browser }) => {
+  const { id, url } = await issueLink(browser);
+  await install(page);
+  await page.goto(url);
+  const second = await browser.newPage();
+  try {
+    await install(second);
+    await second.goto(url);
+    await expect(send(second)).toBeEnabled();
+    await page.evaluate(() => { window.reviewWallet.chain = '0x1'; window.reviewWallet.event('chainChanged'); });
+    await page.getByRole('button', { name: /切换到/ }).click();
+    await expect(send(page)).toBeEnabled();
+    await expect(send(second)).toBeDisabled();
+    await send(page).evaluate(button => { (button as HTMLButtonElement).click(); (button as HTMLButtonElement).click(); });
+    await expect(page.getByRole('status')).toHaveText('等待钱包');
+    expect(await sends(page)).toBe(1);
+    await expect(second.getByRole('alert')).toContainText('请回到发起方查询原请求');
+    expect(await sends(second)).toBe(0);
+    await cli(['service', 'stop', '--json']);
+    await cli(['service', 'ensure', '--json']);
+    expect((await connectionClient('transactions/' + id)).state).toBe('uncertain');
+    const release = page.getByRole('button', { name: '已处理钱包弹窗，解除占用' });
+    await expect(release).toBeVisible({ timeout: 15000 });
+    await release.click();
+    await expect(page.getByRole('status')).toHaveText('结果未确定');
+    await page.evaluate(result => window.reviewWallet.finishSend({ hash: result }), hash);
+    await expect(page.getByText(hash, { exact: true })).toBeVisible();
+    expect(await connectionClient('transactions/' + id)).toMatchObject({ state: 'sent', txHash: hash });
+    expect(await sends(page)).toBe(1);
+    expect((await page.request.get(origin + '/api/v1/browser/activity')).status()).toBe(401);
+  } finally { await second.close(); }
+});
+
+test('refresh delivers a saved scoped wallet result with the original sender identity', async ({ page, browser }) => {
+  const { id, url } = await issueLink(browser);
+  await install(page);
+  await page.goto(url);
+  const path = '**/transactions/' + id + '/result';
+  await page.route(path, route => route.abort());
+  await send(page).click();
+  await expect.poll(() => sends(page)).toBe(1);
+  await page.evaluate(result => window.reviewWallet.finishSend({ hash: result }), hash);
+  await expect(page.getByRole('button', { name: '补交钱包结果' })).toBeVisible();
+  await page.unroute(path);
+  await page.reload();
+  await expect(page.getByText(hash, { exact: true })).toBeVisible();
+  expect(await sends(page)).toBe(0);
+  expect(await page.evaluate(id => sessionStorage.getItem('wallet-bridge.result.' + id), id)).toBeNull();
+});
+
+test('default browser receives the full link and rejection stays on the original request', async ({ page, browser }) => {
+  const { id, url } = await issueLink(browser);
+  const destination = await browser.newPage();
+  try {
+    await page.goto(url);
+    await page.route('**/browser/open-request', async route => {
+      const request = route.request();
+      expect(request.postDataJSON()).toEqual({ kind: 'transaction', id });
+      const proof = await request.headerValue('x-wallet-bridge-approval');
+      expect('#approval=' + proof === new URL(url).hash).toBe(true);
+      expect(await request.headerValue('x-wallet-bridge-page')).toBeNull();
+      await destination.goto(url);
+      await route.fulfill({ status: 204 });
+    });
+    await page.getByRole('button', { name: '在系统默认浏览器继续' }).click();
+    await expect(destination.getByText('测试单笔交易', { exact: true })).toBeVisible();
+    await destination.getByRole('button', { name: '拒绝这笔交易' }).click();
+    await expect(destination.getByRole('status')).toHaveText('用户已拒绝');
+    await page.reload();
+    await expect(page.getByRole('alert')).toContainText('请回到发起方查询原请求');
+    expect((await connectionClient('transactions/' + id)).state).toBe('rejected');
+  } finally { await destination.close(); }
+});
+
+test('declining in the wallet closes the scoped request with no hash', async ({ page, browser }) => {
+  const { id, url } = await issueLink(browser);
+  await install(page);
+  await page.goto(url);
+  await send(page).click();
+  await expect.poll(() => sends(page)).toBe(1);
+  await page.evaluate(() => window.reviewWallet.finishSend({ code: 4001 }));
+  await expect(page.getByRole('status')).toHaveText('用户已拒绝');
+  const result = await connectionClient('transactions/' + id);
+  expect(result.state).toBe('rejected');
+  expect(result.txHash).toBeUndefined();
+  await expect(send(page)).toHaveCount(0);
+});
