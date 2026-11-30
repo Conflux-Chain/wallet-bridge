@@ -36,10 +36,7 @@ type Activity struct {
 	TxHash     string
 }
 
-func (a *ConnectionService) Activity(ctx context.Context, browser BrowserGrant, after *ActivityKey, limit int) ([]Activity, error) {
-	if !connectionID(browser.ID) {
-		return nil, ErrInvalidBrowserCredential
-	}
+func (a *ConnectionService) Activity(ctx context.Context, after *ActivityKey, limit int) ([]Activity, error) {
 	return a.store.ListActivity(ctx, a.now(), after, limit)
 }
 

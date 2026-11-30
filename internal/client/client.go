@@ -72,6 +72,7 @@ var errConnectionChanged = errors.New("the verified connection closed")
 
 type requestOptions struct {
 	capability       string
+	responseLimit    int
 	serviceVersion   string
 	verifyingUpgrade string
 	body             []byte
@@ -193,6 +194,9 @@ func (c *Client) request(ctx context.Context, method, path string, options reque
 		limit = connectionResponseLimit
 	case transactionCapability:
 		limit = transactionResponseLimit
+	}
+	if options.responseLimit > 0 {
+		limit = options.responseLimit
 	}
 	data, err = readResponse(response, options.expected, limit)
 	if err != nil {

@@ -76,6 +76,9 @@ func Run(args []string, dependencies Dependencies, stdout, stderr io.Writer) int
 	if args[0] == "browser" {
 		return runBrowser(args[1:], dependencies, stdout, stderr)
 	}
+	if args[0] == "activity" {
+		return runActivity(args[1:], dependencies, stdout, stderr)
+	}
 	if args[0] == "connect" {
 		return runConnect(args[1:], dependencies, stdout, stderr)
 	}

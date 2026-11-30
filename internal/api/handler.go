@@ -44,7 +44,7 @@ type handler struct {
 }
 
 func ServiceCapabilities() []string {
-	return []string{"service.status", "service.stop", "browser.authorization", "service.auth.shared", "connections.lifecycle", "browser.connections.coordination", "browser.connections.decisions", "browser.wallet-operation", "transactions.lifecycle", "browser.transactions.read", "browser.transactions.coordination", "browser.transactions.decisions", "browser.pending-requests", "browser.activity", "browser.activity.remove", "service.upgrade-stop", "service.upgrade-verify", "browser.open-request", "browser.approval-link.read", "browser.approval-link.connections", "browser.approval-link.transactions", "browser.approval-link.connection-page", "browser.approval-link.transaction-page"}
+	return []string{"service.status", "service.stop", "browser.authorization", "service.auth.shared", "connections.lifecycle", "browser.connections.coordination", "browser.connections.decisions", "browser.wallet-operation", "transactions.lifecycle", "browser.transactions.read", "browser.transactions.coordination", "browser.transactions.decisions", "browser.pending-requests", "browser.activity", "browser.activity.remove", "service.upgrade-stop", "service.upgrade-verify", "browser.open-request", "browser.approval-link.read", "browser.approval-link.connections", "browser.approval-link.transactions", "browser.approval-link.connection-page", "browser.approval-link.transaction-page", "activity.list"}
 }
 
 func New(config Config) (http.Handler, error) {
@@ -54,7 +54,7 @@ func New(config Config) (http.Handler, error) {
 		return nil, errors.New("invalid local API configuration")
 	}
 	return &handler{config: config, key: key, info: InfoResponse{
-		Name: "wallet-bridge", Version: config.Version, APIVersion: APIVersion{Major: 1, Minor: 22},
+		Name: "wallet-bridge", Version: config.Version, APIVersion: APIVersion{Major: 1, Minor: 23},
 		Capabilities: ServiceCapabilities(), Ready: config.VerifyingUpgrade == "", VerifyingUpgrade: config.VerifyingUpgrade,
 	}}, nil
 }
@@ -114,6 +114,8 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if method(w, r, http.MethodPost) && h.authorize(w, r) {
 			h.revokeBrowserGrants(w, r)
 		}
+	case "/api/v1/activity":
+		h.clientActivity(w, r)
 	case "/api/v1/browser/activity/remove":
 		if method(w, r, http.MethodPost) && sameOrigin(w, r) {
 			if grant, ok := h.authenticateBrowser(w, r); ok {
@@ -122,8 +124,8 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	case "/api/v1/browser/activity":
 		if method(w, r, http.MethodGet) {
-			if grant, ok := h.authenticateBrowser(w, r); ok {
-				h.listActivity(w, r, grant)
+			if _, ok := h.authenticateBrowser(w, r); ok {
+				h.listActivity(w, r)
 			}
 		}
 	case "/api/v1/browser/pending-requests":

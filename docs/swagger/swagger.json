@@ -7,11 +7,79 @@
         "description": "Local service access, browser authorization, client connection/Session and transaction lifecycle, browser execution coordination, wallet handoff and connection consent.",
         "title": "Wallet Bridge Local API",
         "contact": {},
-        "version": "1.22"
+        "version": "1.23"
     },
     "host": "127.0.0.1:18765",
     "basePath": "/api/v1",
     "paths": {
+        "/activity": {
+            "get": {
+                "security": [
+                    {
+                        "ServiceBearer": []
+                    }
+                ],
+                "description": "Returns a read-only page, newest requests first. Does not renew Sessions.",
+                "produces": [
+                    "application/json"
+                ],
+                "summary": "List local wallet activity for CLI and MCP clients",
+                "parameters": [
+                    {
+                        "maximum": 50,
+                        "minimum": 1,
+                        "type": "integer",
+                        "description": "Page size (default 50)",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "Pass nextAfter from the previous page",
+                        "name": "after",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/api.ActivityListResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "405": {
+                        "description": "Method Not Allowed",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/browser/activity": {
             "get": {
                 "security": [
@@ -3510,7 +3578,7 @@
                 },
                 "minor": {
                     "type": "integer",
-                    "example": 22
+                    "example": 23
                 }
             }
         },
@@ -3992,7 +4060,8 @@
                         "browser.approval-link.connections",
                         "browser.approval-link.transactions",
                         "browser.approval-link.connection-page",
-                        "browser.approval-link.transaction-page"
+                        "browser.approval-link.transaction-page",
+                        "activity.list"
                     ]
                 },
                 "challenge": {

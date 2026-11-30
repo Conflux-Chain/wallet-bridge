@@ -19,6 +19,7 @@ Wallet and transactions
   transaction send    Submit one transaction for review in the wallet
   transaction get     Show the request state and any returned transaction hash
   transaction cancel  Cancel a transaction before wallet submission
+  activity list       List recent local wallet requests and their outcomes
   browser list        List authorized browser profiles
   browser revoke      Revoke one or all browser authorizations
 

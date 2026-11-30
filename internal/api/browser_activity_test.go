@@ -35,6 +35,13 @@ func TestBrowserActivityPagination(t *testing.T) {
 			CreatedAt: timestamp(at.Add(-time.Minute)), State: "succeeded", SessionID: session.ID, Removable: true},
 	}
 	all := read("")
+	clientPage := responseJSON[ActivityListResponse](t, f.request(t, "GET", "/api/v1/activity", "", controlHeaders(), 200))
+	if !slices.Equal(clientPage.Activities, want) {
+		t.Fatal("client history differs from browser history", clientPage)
+	}
+	f.request(t, "GET", "/api/v1/activity", "", nil, 401)
+	f.request(t, "GET", "/api/v1/activity", "", browserHeaders(cookie), 401)
+	f.request(t, "POST", "/api/v1/activity", "", controlHeaders(), 405)
 	if !slices.Equal(all.Activities, want) || all.NextAfter != "" {
 		t.Fatalf("activity list: %+v", all)
 	}

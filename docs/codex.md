@@ -63,6 +63,10 @@ bridge="$(./dist/wallet-bridge-darwin-arm64 install)" &&
 
 非交互的 `codex exec` 若提示 `MCP tool call requires approval, but approval policy is never`，这次调用尚未执行。在可确认工具调用的 Codex 会话继续，重试时沿用原 ID 和原输入。
 
+## 查看活动历史
+
+在 Codex 输入「用 wallet_bridge 查看最近五条钱包活动」。若要继续，输入「下一页」。CLI 使用 `wallet-bridge activity list --limit 5`，从返回的游标继续，脚本可加 `--json`。两种入口均可在连接钱包前使用。
+
 ## 结束测试
 
 仍待审批时告诉 Codex「取消刚才的连接请求」，已建立 Session 时告诉它「关闭刚才的 Session」。移除 Codex 配置用 `codex mcp remove wallet_bridge`，Git Bash 用 `"$codex_cli" mcp remove wallet_bridge`。如果本机服务是本次测试专门启动的，可用同一程序运行 `service stop --json`。[服务管理](local-service.md#后台启动查询与停止)
