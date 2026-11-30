@@ -50,22 +50,6 @@ func (h *handler) routeBrowserConnections(w http.ResponseWriter, r *http.Request
 	return true
 }
 
-func (h *handler) serveBrowserResource(w http.ResponseWriter, r *http.Request, verb, id string, action func(http.ResponseWriter, *http.Request, app.BrowserGrant)) {
-	if !method(w, r, verb) {
-		return
-	}
-	browser, ok := h.authenticateBrowser(w, r)
-	if !ok {
-		return
-	}
-	if !validResourceID(id) {
-		failure(w, http.StatusBadRequest, "bad_request", "Resource ID must be 32 lowercase hexadecimal characters")
-		return
-	}
-	r.SetPathValue("id", id)
-	action(w, r, browser)
-}
-
 func (h *handler) authenticateBrowser(w http.ResponseWriter, r *http.Request) (app.BrowserGrant, bool) {
 	// ServeHTTP already validates Host and any supplied Origin. Browsers may
 	// omit Origin on a same-origin GET. Mutations require it explicitly.

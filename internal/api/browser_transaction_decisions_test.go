@@ -185,7 +185,7 @@ func TestTransactionDecisionConcurrent(t *testing.T) {
 		done <- sendResult{payload, err}
 	}()
 	close(start)
-	decision, err := f.database.RejectTransactionRequest(ctx, req.ID, grant.ID)
+	decision, err := f.database.RejectTransactionRequest(ctx, app.TransactionReviewRef{TransactionID: req.ID, BrowserGrantID: grant.ID})
 	send := <-done
 	if err != nil {
 		t.Fatal(err)

@@ -26,8 +26,9 @@ func (s *Store) CancelTransactionRequest(ctx context.Context, id string, now tim
 	return s.transactionStatus(ctx, id, now, true)
 }
 
-func (s *Store) RejectTransactionRequest(ctx context.Context, id, grantID string) (app.TransactionRequest, error) {
-	if !validID(id) || !validID(grantID) {
+func (s *Store) RejectTransactionRequest(ctx context.Context, ref app.TransactionReviewRef) (app.TransactionRequest, error) {
+	id := ref.TransactionID
+	if !validID(id) {
 		return app.TransactionRequest{}, app.ErrInvalidTransaction
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -36,12 +37,15 @@ func (s *Store) RejectTransactionRequest(ctx context.Context, id, grantID string
 	}
 	defer tx.Rollback()
 	now := time.Now()
-	if err := requireActiveGrant(ctx, tx, grantID, now); err != nil {
+	if err := requireTransactionActor(ctx, tx, ref, now); err != nil {
 		return app.TransactionRequest{}, err
 	}
 	req, err := transactionStatusInTx(ctx, tx, id, now, false)
 	if err != nil {
 		return app.TransactionRequest{}, err
+	}
+	if ref.ApprovalPageID != "" && (req.HandedOffAt != nil || !now.Before(req.ExpiresAt) || (req.State != app.TransactionPending && req.State != app.TransactionRejected)) {
+		return app.TransactionRequest{}, app.ErrTransactionReviewConflict
 	}
 	if req.State == app.TransactionPending {
 		// Stop pending work with the same trigger used by client cancellation.

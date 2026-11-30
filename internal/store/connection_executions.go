@@ -211,14 +211,6 @@ func (s *Store) beginExecution(ctx context.Context, ref app.ConnectionExecutionR
 	return tx, nil
 }
 
-func checkWalletExecution(ctx context.Context, tx *sql.Tx, grantID string, now time.Time) error {
-	if err := requireActiveGrant(ctx, tx, grantID, now); err != nil {
-		return err
-	}
-	_, err := maintainWalletExecutions(ctx, tx, now, false)
-	return err
-}
-
 func requireActiveGrant(ctx context.Context, tx *sql.Tx, grantID string, now time.Time) error {
 	var active bool
 	err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM browser_grants

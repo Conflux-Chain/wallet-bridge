@@ -27,11 +27,12 @@ type TransactionReviewCommandResponse struct {
 // @Description Reports the recorded phase without claiming or renewing the execution. An interrupted preparation includes the ID needed for manual recovery. A page opening the transaction for the first time sees unclaimed.
 // @Produce json
 // @Security BrowserCookie
+// @Security ApprovalLink && ApprovalPage
 // @Param id path string true "Transaction request ID"
 // @Success 200 {object} TransactionReviewStatusResponse
-// @Failure 400,401,403,404,405,500 {object} ErrorResponse
+// @Failure 400,401,403,404,405,410,500 {object} ErrorResponse
 // @Router /browser/transactions/{id}/execution [get]
-func (h *handler) observeTransactionReview(w http.ResponseWriter, r *http.Request, _ app.BrowserGrant) {
+func (h *handler) observeTransactionReview(w http.ResponseWriter, r *http.Request, _ app.TransactionReviewRef) {
 	if !connectionReadInput(w, r) {
 		return
 	}
@@ -48,18 +49,19 @@ func (h *handler) observeTransactionReview(w http.ResponseWriter, r *http.Reques
 // @Accept json
 // @Produce json
 // @Security BrowserCookie
+// @Security ApprovalLink && ApprovalPage
 // @Param Origin header string true "Exact local service origin"
 // @Param id path string true "Transaction request ID"
 // @Param request body TransactionReviewCommand true "Review action and identifiers"
 // @Success 200 {object} TransactionReviewCommandResponse
-// @Failure 400,401,403,404,405,409,413,415,500,503 {object} ErrorResponse
+// @Failure 400,401,403,404,405,409,410,413,415,500,503 {object} ErrorResponse
 // @Router /browser/transactions/{id}/execution [post]
-func (h *handler) changeTransactionReview(w http.ResponseWriter, r *http.Request, browser app.BrowserGrant) {
+func (h *handler) changeTransactionReview(w http.ResponseWriter, r *http.Request, ref app.TransactionReviewRef) {
 	var input TransactionReviewCommand
 	if !decodeBody(w, r, &input, false) {
 		return
 	}
-	ref := app.TransactionReviewRef{TransactionID: r.PathValue("id"), ID: input.ID, BrowserGrantID: browser.ID}
+	ref.ID = input.ID
 	cmd := app.ReviewCommand{Action: input.Action, PreviousID: input.PreviousID, CallID: input.CallID}
 	if cmd.Action == app.ClaimReview || cmd.Action == app.RecoverReview {
 		if !h.admit(w) {

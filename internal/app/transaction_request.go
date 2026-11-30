@@ -50,11 +50,13 @@ type TransactionRequest struct {
 	TxHash      string
 }
 
-// The browser adapter supplies BrowserGrantID after authenticating the page.
+// The adapter supplies either the authenticated management grant or the
+// request-bound page identity. Both are private to the service.
 type TransactionReviewRef struct {
 	TransactionID  string
 	ID             string
 	BrowserGrantID string
+	ApprovalPageID string
 }
 
 type TransactionReview struct {

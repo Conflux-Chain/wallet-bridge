@@ -18,11 +18,11 @@ type TransactionRequests interface {
 	GetSession(context.Context, string) (app.Session, error)
 	ObserveTransactionReview(context.Context, string) (app.TransactionReviewStatus, error)
 	ApplyTransactionReview(context.Context, app.TransactionReviewRef, app.ReviewCommand) (app.ReviewResult, error)
-	RejectTransactionRequest(context.Context, string, string) (app.TransactionRequest, error)
+	RejectTransactionRequest(context.Context, app.TransactionReviewRef) (app.TransactionRequest, error)
 	GrantTransactionSend(context.Context, app.TransactionReviewRef, app.TransactionSendInput) (*app.Transaction, error)
 	RecordTransactionHash(context.Context, app.TransactionSendRef, string) (app.TransactionRequest, error)
 	RecordTransactionError(context.Context, app.TransactionSendRef, int) (app.TransactionRequest, error)
-	AcknowledgeTransactionInterruption(context.Context, string, string) (app.TransactionRequest, error)
+	AcknowledgeTransactionInterruption(context.Context, app.TransactionReviewRef) (app.TransactionRequest, error)
 }
 
 // @Summary Create or retry a transaction request

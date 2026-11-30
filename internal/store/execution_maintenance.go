@@ -81,8 +81,8 @@ func maintainWalletExecutions(ctx context.Context, tx *sql.Tx, now time.Time, re
 	result, err := tx.ExecContext(ctx, `UPDATE wallet_executions SET phase = CASE
 WHEN phase = 'calling' THEN 'interrupted_calling' ELSE 'interrupted_ready' END
 WHERE transaction_id IS NOT NULL AND phase IN ('ready', 'calling') AND
-(? OR last_seen_at <= ? OR NOT EXISTS (SELECT 1 FROM browser_grants g WHERE g.id = browser_grant_id
-AND g.revoked_at IS NULL AND g.issued_at <= ? AND g.expires_at > ?))`,
+(? OR last_seen_at <= ? OR (browser_grant_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM browser_grants g WHERE g.id = browser_grant_id
+AND g.revoked_at IS NULL AND g.issued_at <= ? AND g.expires_at > ?)))`,
 		restart, now.UnixMilli()-app.ConnectionExecutionHeartbeatTimeout.Milliseconds(), now.UnixMilli(), now.UnixMilli())
 	if err != nil {
 		return 0, err

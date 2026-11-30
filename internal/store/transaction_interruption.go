@@ -18,14 +18,15 @@ WHERE `+executionOccupied+` AND w.phase = 'interrupted_calling' AND r.state = 'a
 	return err
 }
 
-// AcknowledgeTransactionInterruption releases the original popup wait. Any
-// authorized management page can acknowledge it without knowing the call ID.
-func (s *Store) AcknowledgeTransactionInterruption(ctx context.Context, id, browserGrantID string) (app.TransactionRequest, error) {
-	return s.acknowledgeTransactionInterruption(ctx, id, browserGrantID, time.Now)
+// The original scoped sender or any active management grant may release
+// the popup wait without knowing the call ID.
+func (s *Store) AcknowledgeTransactionInterruption(ctx context.Context, ref app.TransactionReviewRef) (app.TransactionRequest, error) {
+	return s.acknowledgeTransactionInterruption(ctx, ref, time.Now)
 }
 
-func (s *Store) acknowledgeTransactionInterruption(ctx context.Context, id, browserGrantID string, clock func() time.Time) (app.TransactionRequest, error) {
-	if !validID(id) || !validID(browserGrantID) {
+func (s *Store) acknowledgeTransactionInterruption(ctx context.Context, ref app.TransactionReviewRef, clock func() time.Time) (app.TransactionRequest, error) {
+	id := ref.TransactionID
+	if !validID(id) {
 		return app.TransactionRequest{}, app.ErrInvalidTransaction
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -34,7 +35,7 @@ func (s *Store) acknowledgeTransactionInterruption(ctx context.Context, id, brow
 	}
 	defer tx.Rollback()
 	now := clock()
-	if err := checkWalletExecution(ctx, tx, browserGrantID, now); err != nil {
+	if err := checkTransactionExecution(ctx, tx, ref, now); err != nil {
 		return app.TransactionRequest{}, err
 	}
 	req, err := scanTransactionRequest(tx.QueryRowContext(ctx, transactionSelect+" WHERE id = ?", id))
@@ -45,7 +46,7 @@ func (s *Store) acknowledgeTransactionInterruption(ctx context.Context, id, brow
 	if err != nil {
 		return app.TransactionRequest{}, err
 	}
-	if req.HandedOffAt == nil || review == nil {
+	if req.HandedOffAt == nil || review == nil || (ref.ApprovalPageID != "" && ref.ApprovalPageID != review.ApprovalPageID) {
 		return app.TransactionRequest{}, app.ErrTransactionReviewConflict
 	}
 	switch review.Phase {

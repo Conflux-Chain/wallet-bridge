@@ -18,19 +18,19 @@ func (h *handler) routeBrowserTransactions(w http.ResponseWriter, r *http.Reques
 	case !nested:
 		h.getBrowserTransaction(w, r, id)
 	case resource == "reject":
-		h.serveBrowserResource(w, r, http.MethodPost, id, h.rejectBrowserTransaction)
+		h.serveTransactionResource(w, r, http.MethodPost, id, h.rejectBrowserTransaction)
 	case resource == "send":
-		h.serveBrowserResource(w, r, http.MethodPost, id, h.grantBrowserSend)
+		h.serveTransactionResource(w, r, http.MethodPost, id, h.grantBrowserSend)
 	case resource == "result":
-		h.serveBrowserResource(w, r, http.MethodPost, id, h.reportBrowserSend)
+		h.serveTransactionResource(w, r, http.MethodPost, id, h.reportBrowserSend)
 	case resource == "acknowledge":
-		h.serveBrowserResource(w, r, http.MethodPost, id, h.acknowledgeBrowserSend)
+		h.serveTransactionResource(w, r, http.MethodPost, id, h.acknowledgeBrowserSend)
 	case resource == "execution":
 		switch r.Method {
 		case http.MethodGet:
-			h.serveBrowserResource(w, r, http.MethodGet, id, h.observeTransactionReview)
+			h.serveTransactionResource(w, r, http.MethodGet, id, h.observeTransactionReview)
 		case http.MethodPost:
-			h.serveBrowserResource(w, r, http.MethodPost, id, h.changeTransactionReview)
+			h.serveTransactionResource(w, r, http.MethodPost, id, h.changeTransactionReview)
 		default:
 			w.Header().Set("Allow", "GET, POST")
 			failure(w, http.StatusMethodNotAllowed, "method_not_allowed", "Unsupported HTTP method")
@@ -44,6 +44,45 @@ func (h *handler) routeBrowserTransactions(w http.ResponseWriter, r *http.Reques
 type BrowserTransactionResponse struct {
 	TransactionResponse
 	Wallet WalletResponse `json:"wallet"`
+}
+
+func (h *handler) serveTransactionResource(w http.ResponseWriter, r *http.Request, verb, id string, action func(http.ResponseWriter, *http.Request, app.TransactionReviewRef)) {
+	if !method(w, r, verb) {
+		return
+	}
+	target := OpenBrowserRequest{Kind: "transaction", ID: id}
+	ref := app.TransactionReviewRef{TransactionID: id}
+	if proofs := r.Header.Values(approvalHeader); len(proofs) != 0 {
+		if verb != http.MethodGet && !sameOrigin(w, r) {
+			return
+		}
+		pageID, expires, ok := h.verifyApprovalPage(w, r, target, proofs)
+		if !ok {
+			return
+		}
+		req, err := h.config.Transactions.GetTransactionRequest(r.Context(), id, time.Now())
+		if err != nil {
+			transactionFailure(w, err)
+			return
+		}
+		if !expires.Equal(req.ExpiresAt) || (verb == http.MethodGet && (req.State != app.TransactionPending || !time.Now().Before(expires))) {
+			failure(w, http.StatusGone, "approval_unavailable", "This transaction is no longer available for approval")
+			return
+		}
+		// Writes check state and ownership under the SQLite lock. The original
+		// wallet call may finish after the deadline or after service recovery.
+		ref.ApprovalPageID = pageID
+	} else {
+		grant, ok := h.authenticateBrowser(w, r)
+		if !ok {
+			return
+		}
+		ref.BrowserGrantID = grant.ID
+	}
+	if target.validate(w) {
+		r.SetPathValue("id", id)
+		action(w, r, ref)
+	}
 }
 
 // @Summary Read a transaction for browser review

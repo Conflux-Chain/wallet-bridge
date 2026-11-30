@@ -14,7 +14,7 @@ func (s *Store) GrantTransactionSend(ctx context.Context, ref app.TransactionRev
 }
 
 func (s *Store) grantTransactionSend(ctx context.Context, ref app.TransactionReviewRef, input app.TransactionSendInput, clock func() time.Time) (*app.Transaction, error) {
-	if !validID(ref.TransactionID) || !validID(ref.ID) || !validID(ref.BrowserGrantID) || !validID(input.CallID) ||
+	if !validID(ref.TransactionID) || !validID(ref.ID) || !validID(input.CallID) ||
 		(input.PreviousCallID != "" && !validID(input.PreviousCallID)) || input.CallID == input.PreviousCallID {
 		return nil, app.ErrInvalidTransaction
 	}
@@ -26,7 +26,7 @@ func (s *Store) grantTransactionSend(ctx context.Context, ref app.TransactionRev
 	// Sample the deadline after acquiring the immediate write lock. Another
 	// writer may have held it through the last millisecond of approval.
 	now := clock()
-	if err := checkWalletExecution(ctx, tx, ref.BrowserGrantID, now); err != nil {
+	if err := checkTransactionExecution(ctx, tx, ref, now); err != nil {
 		return nil, err
 	}
 	// Deadline and heartbeat decisions observed in this transaction stay durable
