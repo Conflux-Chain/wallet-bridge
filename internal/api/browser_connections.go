@@ -18,7 +18,8 @@ func (h *handler) routeBrowserConnections(w http.ResponseWriter, r *http.Request
 	var action func(http.ResponseWriter, *http.Request, app.BrowserGrant)
 	switch {
 	case len(parts) == 1:
-		action = h.getBrowserConnection
+		h.getBrowserConnection(w, r, parts[0])
+		return true
 	case len(parts) == 2 && parts[1] == "execution":
 		action = h.getBrowserExecution
 	case len(parts) == 3 && parts[1] == "execution":
@@ -86,16 +87,20 @@ func (h *handler) authenticateBrowser(w http.ResponseWriter, r *http.Request) (a
 
 // getBrowserConnection observes a request without accessing its Session.
 // @Summary Read a connection for browser review
-// @Description Requires a valid management cookie. Same-origin GET may omit Origin. Any supplied Origin must match the local service. Bearer alone cannot authorize this endpoint. Accepts no body or query parameters. Applies the original request deadline but never renews a Session, takes execution ownership, or invokes a wallet.
+// @Description A management cookie can read the request history. The approval link header reads only its pending request until the original deadline. Reading does not renew a Session or claim the wallet. Accepts no body or query parameters.
 // @Produce json
 // @Security BrowserCookie
+// @Security ApprovalLink
 // @Param Origin header string false "Must match the local service if supplied"
 // @Param id path string true "32-character lowercase hexadecimal connection ID"
 // @Success 200 {object} ConnectionResponse
-// @Failure 400,401,403,404,405,500 {object} ErrorResponse
+// @Failure 400,401,403,404,405,410,500 {object} ErrorResponse
 // @Router /browser/connections/{id} [get]
-func (h *handler) getBrowserConnection(w http.ResponseWriter, r *http.Request, _ app.BrowserGrant) {
-	h.getConnection(w, r)
+func (h *handler) getBrowserConnection(w http.ResponseWriter, r *http.Request, id string) {
+	deadline, ok := h.reviewReadAccess(w, r, OpenBrowserRequest{Kind: "connection", ID: id})
+	if ok {
+		h.readConnection(w, r, id, deadline)
+	}
 }
 
 // getBrowserExecution observes ownership and progress without renewing liveness.

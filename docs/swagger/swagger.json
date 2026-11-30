@@ -7,7 +7,7 @@
         "description": "Local service access, browser authorization, client connection/Session and transaction lifecycle, browser execution coordination, wallet handoff and connection consent.",
         "title": "Wallet Bridge Local API",
         "contact": {},
-        "version": "1.17"
+        "version": "1.18"
     },
     "host": "127.0.0.1:18765",
     "basePath": "/api/v1",
@@ -268,9 +268,12 @@
                 "security": [
                     {
                         "BrowserCookie": []
+                    },
+                    {
+                        "ApprovalLink": []
                     }
                 ],
-                "description": "Requires a valid management cookie. Same-origin GET may omit Origin. Any supplied Origin must match the local service. Bearer alone cannot authorize this endpoint. Accepts no body or query parameters. Applies the original request deadline but never renews a Session, takes execution ownership, or invokes a wallet.",
+                "description": "A management cookie can read the request history. The approval link header reads only its pending request until the original deadline. Reading does not renew a Session or claim the wallet. Accepts no body or query parameters.",
                 "produces": [
                     "application/json"
                 ],
@@ -323,6 +326,12 @@
                     },
                     "405": {
                         "description": "Method Not Allowed",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "410": {
+                        "description": "Gone",
                         "schema": {
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
@@ -1468,9 +1477,12 @@
                 "security": [
                     {
                         "BrowserCookie": []
+                    },
+                    {
+                        "ApprovalLink": []
                     }
                 ],
-                "description": "Returns the frozen transaction, its latest recorded state and the wallet selected for its Session. The original approval deadline applies. Reading does not claim the wallet or renew the Session or execution. Requires the management cookie. Accepts no query parameters or request body.",
+                "description": "Returns the frozen transaction and its bound wallet. A management cookie can read the request history. The approval link header reads only its pending request until the original deadline. Reading does not claim the wallet or renew the Session or execution. Accepts no body or query parameters.",
                 "produces": [
                     "application/json"
                 ],
@@ -1523,6 +1535,12 @@
                     },
                     "405": {
                         "description": "Method Not Allowed",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "410": {
+                        "description": "Gone",
                         "schema": {
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
@@ -2317,6 +2335,96 @@
                     },
                     "409": {
                         "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "415": {
+                        "description": "Unsupported Media Type",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/control/approval-links": {
+            "post": {
+                "security": [
+                    {
+                        "ServiceBearer": []
+                    }
+                ],
+                "description": "Requires the service Bearer. Retries return the same local URL until the original deadline. The fragment is a credential for this request. Deliver the complete URL to the user.",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "summary": "Obtain the approval link for one pending request",
+                "parameters": [
+                    {
+                        "description": "Kind and ID of the pending request",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/api.OpenBrowserRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/api.ApprovalLinkResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "405": {
+                        "description": "Method Not Allowed",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "410": {
+                        "description": "Gone",
                         "schema": {
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
@@ -3216,7 +3324,7 @@
                 },
                 "minor": {
                     "type": "integer",
-                    "example": 16
+                    "example": 18
                 }
             }
         },
@@ -3303,6 +3411,18 @@
                     ]
                 },
                 "txHash": {
+                    "type": "string"
+                }
+            }
+        },
+        "api.ApprovalLinkResponse": {
+            "type": "object",
+            "properties": {
+                "expiresAt": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "url": {
                     "type": "string"
                 }
             }
@@ -3680,7 +3800,9 @@
                         "browser.activity",
                         "browser.activity.remove",
                         "service.upgrade-stop",
-                        "service.upgrade-verify"
+                        "service.upgrade-verify",
+                        "browser.open-request",
+                        "browser.approval-link.read"
                     ]
                 },
                 "challenge": {
@@ -4136,6 +4258,12 @@
         }
     },
     "securityDefinitions": {
+        "ApprovalLink": {
+            "description": "Value of the approval parameter in the fragment of the link issued for this request.",
+            "type": "apiKey",
+            "name": "X-Wallet-Bridge-Approval",
+            "in": "header"
+        },
         "BrowserCookie": {
             "description": "Swagger 2.0 represents this cookie as a header. Use wallet_bridge_browser=\u003csecret\u003e. Browser connection mutations require the exact local Origin. Reads may omit it. Browser clients receive the cookie through Set-Cookie, never through JSON.",
             "type": "apiKey",

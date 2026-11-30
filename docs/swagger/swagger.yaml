@@ -6,7 +6,7 @@ definitions:
         example: 1
         type: integer
       minor:
-        example: 16
+        example: 18
         type: integer
     type: object
   api.ActiveWalletRequestResponse:
@@ -68,6 +68,14 @@ definitions:
         - expired
         type: string
       txHash:
+        type: string
+    type: object
+  api.ApprovalLinkResponse:
+    properties:
+      expiresAt:
+        format: date-time
+        type: string
+      url:
         type: string
     type: object
   api.BrowserAuthorizeRequest:
@@ -332,6 +340,8 @@ definitions:
         - browser.activity.remove
         - service.upgrade-stop
         - service.upgrade-verify
+        - browser.open-request
+        - browser.approval-link.read
         items:
           type: string
         type: array
@@ -658,7 +668,7 @@ info:
     and transaction lifecycle, browser execution coordination, wallet handoff and
     connection consent.
   title: Wallet Bridge Local API
-  version: "1.17"
+  version: "1.18"
 paths:
   /browser/activity:
     get:
@@ -835,11 +845,9 @@ paths:
       summary: Exchange a one-time ticket for browser authorization
   /browser/connections/{id}:
     get:
-      description: Requires a valid management cookie. Same-origin GET may omit Origin.
-        Any supplied Origin must match the local service. Bearer alone cannot authorize
-        this endpoint. Accepts no body or query parameters. Applies the original request
-        deadline but never renews a Session, takes execution ownership, or invokes
-        a wallet.
+      description: A management cookie can read the request history. The approval
+        link header reads only its pending request until the original deadline. Reading
+        does not renew a Session or claim the wallet. Accepts no body or query parameters.
       parameters:
       - description: Must match the local service if supplied
         in: header
@@ -877,12 +885,17 @@ paths:
           description: Method Not Allowed
           schema:
             $ref: '#/definitions/api.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/api.ErrorResponse'
       security:
       - BrowserCookie: []
+      - ApprovalLink: []
       summary: Read a connection for browser review
   /browser/connections/{id}/execution:
     get:
@@ -1661,10 +1674,10 @@ paths:
       summary: List pending connection and transaction approvals
   /browser/transactions/{id}:
     get:
-      description: Returns the frozen transaction, its latest recorded state and the
-        wallet selected for its Session. The original approval deadline applies. Reading
-        does not claim the wallet or renew the Session or execution. Requires the
-        management cookie. Accepts no query parameters or request body.
+      description: Returns the frozen transaction and its bound wallet. A management
+        cookie can read the request history. The approval link header reads only its
+        pending request until the original deadline. Reading does not claim the wallet
+        or renew the Session or execution. Accepts no body or query parameters.
       parameters:
       - description: Must match the local service if supplied
         in: header
@@ -1702,12 +1715,17 @@ paths:
           description: Method Not Allowed
           schema:
             $ref: '#/definitions/api.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/api.ErrorResponse'
       security:
       - BrowserCookie: []
+      - ApprovalLink: []
       summary: Read a transaction for browser review
   /browser/transactions/{id}/acknowledge:
     post:
@@ -2262,6 +2280,66 @@ paths:
       security:
       - ServiceBearer: []
       summary: Cancel a pending connection request
+  /control/approval-links:
+    post:
+      consumes:
+      - application/json
+      description: Requires the service Bearer. Retries return the same local URL
+        until the original deadline. The fragment is a credential for this request.
+        Deliver the complete URL to the user.
+      parameters:
+      - description: Kind and ID of the pending request
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/api.OpenBrowserRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.ApprovalLinkResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "405":
+          description: Method Not Allowed
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "415":
+          description: Unsupported Media Type
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - ServiceBearer: []
+      summary: Obtain the approval link for one pending request
   /control/browser-grants:
     get:
       description: Requires the local service token; browser cookies cannot list grants.
@@ -2851,6 +2929,12 @@ paths:
 schemes:
 - http
 securityDefinitions:
+  ApprovalLink:
+    description: Value of the approval parameter in the fragment of the link issued
+      for this request.
+    in: header
+    name: X-Wallet-Bridge-Approval
+    type: apiKey
   BrowserCookie:
     description: Swagger 2.0 represents this cookie as a header. Use wallet_bridge_browser=<secret>.
       Browser connection mutations require the exact local Origin. Reads may omit
