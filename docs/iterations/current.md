@@ -1,7 +1,7 @@
 # 当前迭代与交接
 
-## 迭代 7 · 第 1 轮体验反馈
+## 迭代 7 · 等待第 2 轮统一体验
 
-反馈 6 的 MCP 审批链接已合并。历史查询已通过本地验证，合并后准备第 2 轮本地候选。本次剩余人工体验集中在候选包上进行。[分步计划](07-round-one-feedback/plan.md) · [反馈处理方案](07-round-one-feedback/design.md) · [验收条件](07-round-one-feedback/spec.md)
+第 1 轮已确认的修复均已合入 main，三平台 CI 通过。[分步计划](07-round-one-feedback/plan.md) · [反馈处理方案](07-round-one-feedback/design.md)
 
-上一轮 v0.1.0 候选的[体验指南和反馈](../local-trials/README.md)已归档。下一轮候选供用户复测后决定是否发布。
+v0.1.0 第 2 轮候选已构建。请按[体验指南](../local-trials/v0.1.0/round-02/guide.md)复测 CLI 和 Codex，将结果记在[本轮反馈](../local-trials/v0.1.0/round-02/feedback.md)。反馈 2 按约定继续显式传入 Session ID，依据本轮体验再决定是否简化。正式发布待用户确认。

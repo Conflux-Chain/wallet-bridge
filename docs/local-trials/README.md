@@ -2,6 +2,7 @@
 
 | 目标版本 | 轮次 | 源提交 | 体验文档 |
 | --- | --- | --- | --- |
+| v0.1.0 | 第 2 轮 · 2026-11-30 | [00a1380](https://github.com/Conflux-Chain/wallet-bridge/commit/00a138006c6b427afc6bb1d048de64514d963976) | [体验指南](v0.1.0/round-02/guide.md) · [填写反馈](v0.1.0/round-02/feedback.md) |
 | v0.1.0 | 第 1 轮 · 2026-11-26 | [b80f843](https://github.com/Conflux-Chain/wallet-bridge/commit/b80f8438978b639c8a0ea97f34546bee40726cfb) | [体验指南](v0.1.0/round-01/guide.md) · [填写反馈](v0.1.0/round-01/feedback.md) |
 
 同一份体验包收到的意见追加到当轮反馈。交付下一份候选包时，在目标版本下新增 `round-02` 等目录，并在表中登记。每轮指南记录程序内嵌版本、源提交和清单 SHA-256。相同操作可引用前一轮指南，本轮写明变化和需要复测的条目。
