@@ -208,6 +208,12 @@ CREATE TABLE removed_activities (
     request_id TEXT NOT NULL,
     PRIMARY KEY (kind, request_id)
 ) WITHOUT ROWID;
+`, `
+ALTER TABLE wallet_executions ALTER COLUMN browser_grant_id DROP NOT NULL;
+ALTER TABLE wallet_executions ADD COLUMN approval_page_id TEXT
+    CHECK ((approval_page_id IS NULL) != (browser_grant_id IS NULL))
+    CHECK (approval_page_id IS NULL OR (connection_id IS NOT NULL AND length(approval_page_id) = 32
+           AND approval_page_id NOT GLOB '*[^0-9a-f]*'));
 `}
 
 const closeSessionTransactionsV6 = `

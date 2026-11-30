@@ -47,7 +47,8 @@ ELSE 'interrupted_ready' END
 WHERE connection_id IS NOT NULL AND phase IN ('ready', 'calling') AND (
 ? OR last_seen_at <= ? OR
 EXISTS (SELECT 1 FROM connection_requests r WHERE r.id = connection_id AND (r.state != 'pending' OR r.expires_at <= ?)) OR
-NOT EXISTS (SELECT 1 FROM browser_grants g WHERE g.id = browser_grant_id AND g.revoked_at IS NULL AND g.issued_at <= ? AND g.expires_at > ?))`,
+(browser_grant_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM browser_grants g WHERE g.id = browser_grant_id
+AND g.revoked_at IS NULL AND g.issued_at <= ? AND g.expires_at > ?)))`,
 		now.UnixMilli(), restart, now.UnixMilli()-app.ConnectionExecutionHeartbeatTimeout.Milliseconds(), now.UnixMilli(), now.UnixMilli(), now.UnixMilli())
 	if err != nil {
 		return 0, err

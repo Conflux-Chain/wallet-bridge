@@ -1,7 +1,7 @@
 // Package api exposes the local service HTTP interface.
 //
 // @title Wallet Bridge Local API
-// @version 1.18
+// @version 1.19
 // @description Local service access, browser authorization, client connection/Session and transaction lifecycle, browser execution coordination, wallet handoff and connection consent.
 // @host 127.0.0.1:18765
 // @BasePath /api/v1
@@ -18,4 +18,8 @@
 // @in header
 // @name X-Wallet-Bridge-Approval
 // @description Value of the approval parameter in the fragment of the link issued for this request.
+// @securityDefinitions.apikey ApprovalPage
+// @in header
+// @name X-Wallet-Bridge-Page
+// @description Random per-page secret (16 bytes as lowercase hex) generated before execution. Keep it through the original wallet call. Do not include it in links.
 package api

@@ -6,7 +6,7 @@ definitions:
         example: 1
         type: integer
       minor:
-        example: 18
+        example: 19
         type: integer
     type: object
   api.ActiveWalletRequestResponse:
@@ -342,6 +342,7 @@ definitions:
         - service.upgrade-verify
         - browser.open-request
         - browser.approval-link.read
+        - browser.approval-link.connections
         items:
           type: string
         type: array
@@ -668,7 +669,7 @@ info:
     and transaction lifecycle, browser execution coordination, wallet handoff and
     connection consent.
   title: Wallet Bridge Local API
-  version: "1.18"
+  version: "1.19"
 paths:
   /browser/activity:
     get:
@@ -899,12 +900,11 @@ paths:
       summary: Read a connection for browser review
   /browser/connections/{id}/execution:
     get:
-      description: Requires a valid management cookie. Same-origin GET may omit Origin.
-        Any supplied Origin must match the local service. Accepts no body or query
-        parameters. No execution returns 404 execution_not_found. Reads neither normalize
-        stale phases nor acquire ownership or renew heartbeat/Session lifetime; subsequent
-        mutations check liveness transactionally. No browser grant ID or secret is
-        returned.
+      description: Same-origin GET may omit Origin. Any supplied Origin must match
+        the local service. Accepts no body or query parameters. No execution returns
+        404 execution_not_found. Reads neither normalize stale phases nor acquire
+        ownership or renew heartbeat/Session lifetime; subsequent mutations check
+        liveness transactionally. No browser grant ID or secret is returned.
       parameters:
       - description: Must match the local service if supplied
         in: header
@@ -942,12 +942,18 @@ paths:
           description: Method Not Allowed
           schema:
             $ref: '#/definitions/api.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/api.ErrorResponse'
       security:
       - BrowserCookie: []
+      - ApprovalLink: []
+        ApprovalPage: []
       summary: Read the current connection execution
   /browser/connections/{id}/execution/begin:
     post:
@@ -1004,6 +1010,10 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/api.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "413":
           description: Request Entity Too Large
           schema:
@@ -1018,18 +1028,20 @@ paths:
             $ref: '#/definitions/api.ErrorResponse'
       security:
       - BrowserCookie: []
+      - ApprovalLink: []
+        ApprovalPage: []
       summary: Begin a wallet call
   /browser/connections/{id}/execution/claim:
     post:
       consumes:
       - application/json
-      description: Requires management cookie and exact local Origin; the cookie supplies
-        the browser subject, never the JSON body. Body contains only a fresh execution
-        id, limited to 1024 bytes; query parameters are rejected. Retry with the same
-        id; a matching retry does not renew heartbeat. Another owner/phase or occupied
-        global wallet slot returns 409. Query the original request/execution instead
-        of automatically generating a replacement id. Claiming never invokes a wallet
-        or creates a Session.
+      description: Requires the exact local Origin. Ownership comes from the management
+        cookie or the approval link and private page key. Body contains only a fresh
+        execution id, limited to 1024 bytes; query parameters are rejected. Retry
+        with the same id; a matching retry does not renew heartbeat. Another owner/phase
+        or occupied global wallet slot returns 409. Query the original request/execution
+        instead of automatically generating a replacement id. Claiming never invokes
+        a wallet or creates a Session.
       parameters:
       - description: Exact local service origin
         in: header
@@ -1078,6 +1090,10 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/api.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "413":
           description: Request Entity Too Large
           schema:
@@ -1096,6 +1112,8 @@ paths:
             $ref: '#/definitions/api.ErrorResponse'
       security:
       - BrowserCookie: []
+      - ApprovalLink: []
+        ApprovalPage: []
       summary: Claim the connection execution
   /browser/connections/{id}/execution/complete:
     post:
@@ -1152,6 +1170,10 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/api.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "413":
           description: Request Entity Too Large
           schema:
@@ -1166,16 +1188,17 @@ paths:
             $ref: '#/definitions/api.ErrorResponse'
       security:
       - BrowserCookie: []
+      - ApprovalLink: []
+        ApprovalPage: []
       summary: Confirm a connection with a wallet binding
   /browser/connections/{id}/execution/heartbeat:
     post:
       consumes:
       - application/json
-      description: Requires management cookie and exact local Origin. Body contains
-        only the current execution id, limited to 1024 bytes; no query parameters.
-        Does not extend the connection deadline or Session lifetime. Stale, interrupted,
-        replaced or terminal executions cannot be revived by a heartbeat; query after
-        a 409.
+      description: Requires the exact local Origin. Body contains only the current
+        execution id, limited to 1024 bytes; no query parameters. Does not extend
+        the connection deadline or Session lifetime. Stale, interrupted, replaced
+        or terminal executions cannot be revived by a heartbeat; query after a 409.
       parameters:
       - description: Exact local service origin
         in: header
@@ -1224,6 +1247,10 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/api.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "413":
           description: Request Entity Too Large
           schema:
@@ -1238,16 +1265,17 @@ paths:
             $ref: '#/definitions/api.ErrorResponse'
       security:
       - BrowserCookie: []
+      - ApprovalLink: []
+        ApprovalPage: []
       summary: Send an execution heartbeat
   /browser/connections/{id}/execution/interrupt:
     post:
       consumes:
       - application/json
-      description: Requires management cookie and exact local Origin. Body contains
-        only the current execution id, limited to 1024 bytes; no query parameters.
-        Repeating interruption is idempotent. An unfinished wallet handoff remains
-        interrupted_calling and occupies the slot; interruption cannot dismiss its
-        popup or cancel the connection.
+      description: Requires the exact local Origin. Body contains only the current
+        execution id, limited to 1024 bytes; no query parameters. Repeating interruption
+        is idempotent. An unfinished wallet handoff remains interrupted_calling and
+        occupies the slot; interruption cannot dismiss its popup or cancel the connection.
       parameters:
       - description: Exact local service origin
         in: header
@@ -1296,6 +1324,10 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/api.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "413":
           description: Request Entity Too Large
           schema:
@@ -1310,19 +1342,21 @@ paths:
             $ref: '#/definitions/api.ErrorResponse'
       security:
       - BrowserCookie: []
+      - ApprovalLink: []
+        ApprovalPage: []
       summary: Interrupt the current page execution
   /browser/connections/{id}/execution/recover:
     post:
       consumes:
       - application/json
-      description: Requires management cookie and exact local Origin. After the user
-        ends the previous page/wallet operation, submit a fresh execution id and the
-        expected previousId; retry with both unchanged. Body is limited to 1024 bytes;
-        no query parameters. An active request gets a new execution and must recheck
-        wallet/account/network. A terminal request only clears outstanding waiting
-        and returns the original execution as finished; the new id is not installed
-        and no Session is created. Old results cannot complete the new execution.
-        Recovery does not invoke a wallet.
+      description: Requires the exact local Origin. After the user ends the previous
+        page/wallet operation, submit a fresh execution id and the expected previousId;
+        retry with both unchanged. Body is limited to 1024 bytes; no query parameters.
+        An active request gets a new execution and must recheck wallet/account/network.
+        A terminal request only clears outstanding waiting and returns the original
+        execution as finished; the new id is not installed and no Session is created.
+        Old results cannot complete the new execution. Recovery does not invoke a
+        wallet.
       parameters:
       - description: Exact local service origin
         in: header
@@ -1371,6 +1405,10 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/api.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "413":
           description: Request Entity Too Large
           schema:
@@ -1389,6 +1427,8 @@ paths:
             $ref: '#/definitions/api.ErrorResponse'
       security:
       - BrowserCookie: []
+      - ApprovalLink: []
+        ApprovalPage: []
       summary: Explicitly continue an interrupted execution
   /browser/connections/{id}/execution/reject:
     post:
@@ -1444,6 +1484,10 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/api.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "413":
           description: Request Entity Too Large
           schema:
@@ -1458,6 +1502,8 @@ paths:
             $ref: '#/definitions/api.ErrorResponse'
       security:
       - BrowserCookie: []
+      - ApprovalLink: []
+        ApprovalPage: []
       summary: Reject the connection
   /browser/connections/{id}/execution/return:
     post:
@@ -1514,6 +1560,10 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/api.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "413":
           description: Request Entity Too Large
           schema:
@@ -1528,6 +1578,8 @@ paths:
             $ref: '#/definitions/api.ErrorResponse'
       security:
       - BrowserCookie: []
+      - ApprovalLink: []
+        ApprovalPage: []
       summary: Record that the wallet call ended
   /browser/logout:
     post:
@@ -2934,6 +2986,12 @@ securityDefinitions:
       for this request.
     in: header
     name: X-Wallet-Bridge-Approval
+    type: apiKey
+  ApprovalPage:
+    description: Random per-page secret (16 bytes as lowercase hex) generated before
+      execution. Keep it through the original wallet call. Do not include it in links.
+    in: header
+    name: X-Wallet-Bridge-Page
     type: apiKey
   BrowserCookie:
     description: Swagger 2.0 represents this cookie as a header. Use wallet_bridge_browser=<secret>.

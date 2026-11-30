@@ -79,11 +79,9 @@ func (h *handler) reviewReadAccess(w http.ResponseWriter, r *http.Request, targe
 			return time.Time{}, false
 		}
 	} else {
-		deadline, _, _ := strings.Cut(proofs[0], ".")
-		millis, err := strconv.ParseInt(deadline, 10, 64)
-		expires = time.UnixMilli(millis)
-		if len(proofs) != 1 || err != nil || !hmac.Equal([]byte(proofs[0]), []byte(h.approvalToken(target, expires))) {
-			failure(w, http.StatusUnauthorized, "invalid_approval_link", "A valid approval link for this request is required")
+		var ok bool
+		expires, ok = h.verifyApproval(w, target, proofs)
+		if !ok {
 			return time.Time{}, false
 		}
 		if !approvalAvailable(w, true, expires) {
@@ -91,6 +89,19 @@ func (h *handler) reviewReadAccess(w http.ResponseWriter, r *http.Request, targe
 		}
 	}
 	return expires, target.validate(w) && connectionReadInput(w, r)
+}
+
+func (h *handler) verifyApproval(w http.ResponseWriter, target OpenBrowserRequest, proofs []string) (time.Time, bool) {
+	if len(proofs) == 1 {
+		deadline, _, _ := strings.Cut(proofs[0], ".")
+		millis, err := strconv.ParseInt(deadline, 10, 64)
+		expires := time.UnixMilli(millis)
+		if err == nil && hmac.Equal([]byte(proofs[0]), []byte(h.approvalToken(target, expires))) {
+			return expires, true
+		}
+	}
+	failure(w, http.StatusUnauthorized, "invalid_approval_link", "A valid approval link for this request is required")
+	return time.Time{}, false
 }
 
 func approvalAvailable(w http.ResponseWriter, pending bool, expires time.Time) bool {

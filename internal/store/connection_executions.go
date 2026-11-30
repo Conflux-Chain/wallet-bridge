@@ -14,7 +14,8 @@ import (
 
 var _ app.ConnectionExecutionStore = (*Store)(nil)
 
-const executionSelect = `SELECT connection_id, id, browser_grant_id, phase, last_seen_at, call_id FROM wallet_executions`
+const executionSelect = `SELECT connection_id, id, coalesce(browser_grant_id, ''), coalesce(approval_page_id, ''),
+phase, last_seen_at, call_id FROM wallet_executions`
 const executionOccupied = `phase IN ('ready', 'calling', 'interrupted_calling')`
 
 func (s *Store) GetConnectionExecution(ctx context.Context, id string) (app.ConnectionExecution, error) {
@@ -65,7 +66,8 @@ func (s *Store) ClaimConnectionExecution(ctx context.Context, ref app.Connection
 	}
 	current = app.ConnectionExecution{ConnectionExecutionRef: ref, Phase: app.ExecutionReady, LastSeenAt: time.UnixMilli(now.UnixMilli()).UTC()}
 	_, err = tx.ExecContext(ctx, `INSERT INTO wallet_executions
-(connection_id, id, browser_grant_id, phase, last_seen_at) VALUES (?, ?, ?, 'ready', ?)`, ref.ConnectionID, ref.ID, ref.BrowserGrantID, now.UnixMilli())
+(connection_id, id, browser_grant_id, approval_page_id, phase, last_seen_at)
+VALUES (?, ?, nullif(?, ''), nullif(?, ''), 'ready', ?)`, ref.ConnectionID, ref.ID, ref.BrowserGrantID, ref.ApprovalPageID, now.UnixMilli())
 	if err != nil {
 		return app.ConnectionExecution{}, executionWriteError(err, app.ErrConnectionExecutionConflict)
 	}
@@ -152,6 +154,9 @@ func (s *Store) RecoverConnectionExecution(ctx context.Context, previousID strin
 	if !pendingExecutionRequest(request, now) {
 		// Explicit user recovery can clear an outstanding wallet wait, but must
 		// never turn a terminal connection into a new execution or Session.
+		if ref.ApprovalPageID != "" {
+			return commitExecution(tx, current, app.ErrConnectionConflict)
+		}
 		if _, err := tx.ExecContext(ctx, "UPDATE wallet_executions SET phase = 'finished' WHERE connection_id = ?", ref.ConnectionID); err != nil {
 			return app.ConnectionExecution{}, err
 		}
@@ -171,7 +176,8 @@ func (s *Store) RecoverConnectionExecution(ctx context.Context, previousID strin
 		seen = current.LastSeenAt.UnixMilli()
 	}
 	_, err = tx.ExecContext(ctx, `UPDATE wallet_executions
-SET id = ?, browser_grant_id = ?, phase = 'ready', last_seen_at = ?, call_id = NULL WHERE connection_id = ?`, ref.ID, ref.BrowserGrantID, seen, ref.ConnectionID)
+SET id = ?, browser_grant_id = nullif(?, ''), approval_page_id = nullif(?, ''), phase = 'ready', last_seen_at = ?, call_id = NULL
+WHERE connection_id = ?`, ref.ID, ref.BrowserGrantID, ref.ApprovalPageID, seen, ref.ConnectionID)
 	if err != nil {
 		return app.ConnectionExecution{}, executionWriteError(err, app.ErrConnectionExecutionConflict)
 	}
@@ -180,18 +186,25 @@ SET id = ?, browser_grant_id = ?, phase = 'ready', last_seen_at = ?, call_id = N
 }
 
 func (s *Store) beginExecution(ctx context.Context, ref app.ConnectionExecutionRef, now time.Time) (*sql.Tx, error) {
-	return s.beginWalletExecution(ctx, ref.ConnectionID, ref.ID, ref.BrowserGrantID, now)
-}
-
-func (s *Store) beginWalletExecution(ctx context.Context, requestID, executionID, grantID string, now time.Time) (*sql.Tx, error) {
-	if !validID(requestID) || !validID(executionID) || !validID(grantID) || !validTime(now) {
+	if !validID(ref.ConnectionID) || !validID(ref.ID) || !validTime(now) {
+		return nil, app.ErrInvalidConnectionExecution
+	}
+	manager := ref.ApprovalPageID == "" && validID(ref.BrowserGrantID)
+	page := ref.BrowserGrantID == "" && validID(ref.ApprovalPageID)
+	if !manager && !page {
 		return nil, app.ErrInvalidConnectionExecution
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
-	if err := checkWalletExecution(ctx, tx, grantID, now); err != nil {
+	if manager {
+		err = requireActiveGrant(ctx, tx, ref.BrowserGrantID, now)
+	}
+	if err == nil {
+		_, err = maintainWalletExecutions(ctx, tx, now, false)
+	}
+	if err != nil {
 		tx.Rollback()
 		return nil, err
 	}
@@ -249,7 +262,7 @@ func scanExecution(row interface{ Scan(...any) error }) (app.ConnectionExecution
 	var result app.ConnectionExecution
 	var seen int64
 	var call sql.NullString
-	err := row.Scan(&result.ConnectionID, &result.ID, &result.BrowserGrantID, &result.Phase, &seen, &call)
+	err := row.Scan(&result.ConnectionID, &result.ID, &result.BrowserGrantID, &result.ApprovalPageID, &result.Phase, &seen, &call)
 	if errors.Is(err, sql.ErrNoRows) {
 		return app.ConnectionExecution{}, app.ErrConnectionExecutionNotFound
 	}
