@@ -25,12 +25,13 @@ var (
 	ErrWalletBusy                  = errors.New("another request occupies the wallet slot")
 )
 
-// Execution IDs distinguish operations, not credentials. BrowserGrantID must
-// come from the adapter's authenticated subject, never an untrusted body field.
+// Execution IDs distinguish operations. The adapter supplies exactly one
+// authenticated owner: a management grant or a request-scoped page identity.
 type ConnectionExecutionRef struct {
 	ConnectionID   string
 	ID             string
 	BrowserGrantID string
+	ApprovalPageID string
 }
 
 type ConnectionExecution struct {

@@ -8,27 +8,47 @@ import (
 	"io"
 )
 
-// ConnectionExecutionInput comes from the page. Browser grant IDs are supplied
-// separately by the authenticated adapter subject, never by this input.
+// ConnectionExecutionInput comes from the page. The adapter supplies the
+// authenticated owner separately.
 type ConnectionExecutionInput struct {
 	ConnectionID string
 	ID           string
 }
 
-func executionRef(browser BrowserGrant, input ConnectionExecutionInput) (ConnectionExecutionRef, error) {
-	if !connectionID(browser.ID) {
+// ConnectionActor can authorize an execution on a specific connection.
+// Management-only operations continue to require a BrowserGrant.
+type ConnectionActor interface {
+	connectionOwner(connectionID string) (grantID, pageID string, valid bool)
+}
+
+func (grant BrowserGrant) connectionOwner(string) (string, string, bool) {
+	return grant.ID, "", connectionID(grant.ID)
+}
+
+type ConnectionApprovalPage struct {
+	ConnectionID string
+	PageID       string
+}
+
+func (page ConnectionApprovalPage) connectionOwner(id string) (string, string, bool) {
+	return "", page.PageID, id == page.ConnectionID && connectionID(page.PageID)
+}
+
+func executionRef(browser ConnectionActor, input ConnectionExecutionInput) (ConnectionExecutionRef, error) {
+	grant, page, ok := browser.connectionOwner(input.ConnectionID)
+	if !ok {
 		return ConnectionExecutionRef{}, ErrInvalidBrowserCredential
 	}
 	if !connectionID(input.ConnectionID) || !connectionID(input.ID) {
 		return ConnectionExecutionRef{}, ErrInvalidConnectionExecution
 	}
-	return ConnectionExecutionRef{ConnectionID: input.ConnectionID, ID: input.ID, BrowserGrantID: browser.ID}, nil
+	return ConnectionExecutionRef{ConnectionID: input.ConnectionID, ID: input.ID, BrowserGrantID: grant, ApprovalPageID: page}, nil
 }
 
 // Reads rely on the adapter's authenticated browser subject. They neither claim
-// ownership nor renew liveness; writes additionally check the live grant in SQL.
-func (a *ConnectionService) Execution(ctx context.Context, browser BrowserGrant, id string) (ConnectionExecution, error) {
-	if !connectionID(browser.ID) {
+// ownership nor renew liveness. Writes check ownership in the transaction.
+func (a *ConnectionService) Execution(ctx context.Context, browser ConnectionActor, id string) (ConnectionExecution, error) {
+	if _, _, ok := browser.connectionOwner(id); !ok {
 		return ConnectionExecution{}, ErrInvalidBrowserCredential
 	}
 	if !connectionID(id) {
@@ -56,7 +76,7 @@ func (a *ConnectionService) UpgradeBlocker(ctx context.Context) (*ActiveWalletRe
 	return a.store.GetActiveWalletRequest(ctx)
 }
 
-func (a *ConnectionService) ClaimExecution(ctx context.Context, browser BrowserGrant, input ConnectionExecutionInput) (ConnectionExecution, error) {
+func (a *ConnectionService) ClaimExecution(ctx context.Context, browser ConnectionActor, input ConnectionExecutionInput) (ConnectionExecution, error) {
 	ref, err := executionRef(browser, input)
 	if err != nil {
 		return ConnectionExecution{}, err
@@ -64,7 +84,7 @@ func (a *ConnectionService) ClaimExecution(ctx context.Context, browser BrowserG
 	return a.store.ClaimConnectionExecution(ctx, ref, a.now())
 }
 
-func (a *ConnectionService) TouchExecution(ctx context.Context, browser BrowserGrant, input ConnectionExecutionInput) (ConnectionExecution, error) {
+func (a *ConnectionService) TouchExecution(ctx context.Context, browser ConnectionActor, input ConnectionExecutionInput) (ConnectionExecution, error) {
 	ref, err := executionRef(browser, input)
 	if err != nil {
 		return ConnectionExecution{}, err
@@ -72,7 +92,7 @@ func (a *ConnectionService) TouchExecution(ctx context.Context, browser BrowserG
 	return a.store.TouchConnectionExecution(ctx, ref, a.now())
 }
 
-func (a *ConnectionService) InterruptExecution(ctx context.Context, browser BrowserGrant, input ConnectionExecutionInput) (ConnectionExecution, error) {
+func (a *ConnectionService) InterruptExecution(ctx context.Context, browser ConnectionActor, input ConnectionExecutionInput) (ConnectionExecution, error) {
 	ref, err := executionRef(browser, input)
 	if err != nil {
 		return ConnectionExecution{}, err
@@ -80,7 +100,7 @@ func (a *ConnectionService) InterruptExecution(ctx context.Context, browser Brow
 	return a.store.InterruptConnectionExecution(ctx, ref, a.now())
 }
 
-func (a *ConnectionService) RecoverExecution(ctx context.Context, browser BrowserGrant, previousID string, input ConnectionExecutionInput) (ConnectionExecution, error) {
+func (a *ConnectionService) RecoverExecution(ctx context.Context, browser ConnectionActor, previousID string, input ConnectionExecutionInput) (ConnectionExecution, error) {
 	ref, err := executionRef(browser, input)
 	if err != nil {
 		return ConnectionExecution{}, err
@@ -88,7 +108,7 @@ func (a *ConnectionService) RecoverExecution(ctx context.Context, browser Browse
 	return a.store.RecoverConnectionExecution(ctx, previousID, ref, a.now())
 }
 
-func (a *ConnectionService) BeginCall(ctx context.Context, browser BrowserGrant, input ConnectionExecutionInput, callID, previousCallID string) (ConnectionCallPermit, error) {
+func (a *ConnectionService) BeginCall(ctx context.Context, browser ConnectionActor, input ConnectionExecutionInput, callID, previousCallID string) (ConnectionCallPermit, error) {
 	ref, err := executionRef(browser, input)
 	if err != nil {
 		return ConnectionCallPermit{}, err
@@ -96,7 +116,7 @@ func (a *ConnectionService) BeginCall(ctx context.Context, browser BrowserGrant,
 	return a.store.BeginConnectionCall(ctx, ConnectionCallRef{ConnectionExecutionRef: ref, CallID: callID}, previousCallID, a.now())
 }
 
-func (a *ConnectionService) ReturnCall(ctx context.Context, browser BrowserGrant, input ConnectionExecutionInput, callID string) (ConnectionExecution, error) {
+func (a *ConnectionService) ReturnCall(ctx context.Context, browser ConnectionActor, input ConnectionExecutionInput, callID string) (ConnectionExecution, error) {
 	ref, err := executionRef(browser, input)
 	if err != nil {
 		return ConnectionExecution{}, err
@@ -104,7 +124,7 @@ func (a *ConnectionService) ReturnCall(ctx context.Context, browser BrowserGrant
 	return a.store.ReturnConnectionCall(ctx, ConnectionCallRef{ConnectionExecutionRef: ref, CallID: callID}, a.now())
 }
 
-func (a *ConnectionService) CompleteExecution(ctx context.Context, browser BrowserGrant, input ConnectionExecutionInput, binding ConnectionBinding) (ConnectionRequest, error) {
+func (a *ConnectionService) CompleteExecution(ctx context.Context, browser ConnectionActor, input ConnectionExecutionInput, binding ConnectionBinding) (ConnectionRequest, error) {
 	if err := ctx.Err(); err != nil {
 		return ConnectionRequest{}, err
 	}
@@ -139,7 +159,7 @@ func (a *ConnectionService) CompleteExecution(ctx context.Context, browser Brows
 	return result, err
 }
 
-func (a *ConnectionService) RejectExecution(ctx context.Context, browser BrowserGrant, input ConnectionExecutionInput) (ConnectionRequest, error) {
+func (a *ConnectionService) RejectExecution(ctx context.Context, browser ConnectionActor, input ConnectionExecutionInput) (ConnectionRequest, error) {
 	ref, err := executionRef(browser, input)
 	if err != nil {
 		return ConnectionRequest{}, err

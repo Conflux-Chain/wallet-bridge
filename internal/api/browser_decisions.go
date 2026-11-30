@@ -42,13 +42,14 @@ func (input ConnectionConsentRequest) binding() (app.ConnectionBinding, bool) {
 // @Accept json
 // @Produce json
 // @Security BrowserCookie
+// @Security ApprovalLink && ApprovalPage
 // @Param Origin header string true "Exact local service origin"
 // @Param id path string true "32-character lowercase hexadecimal connection ID"
 // @Param request body ConnectionBeginCallRequest true "Begin a wallet call"
 // @Success 200 {object} ConnectionCallPermitResponse
-// @Failure 400,401,403,404,405,409,413,415,500 {object} ErrorResponse
+// @Failure 400,401,403,404,405,410,409,413,415,500 {object} ErrorResponse
 // @Router /browser/connections/{id}/execution/begin [post]
-func (h *handler) beginBrowserCall(w http.ResponseWriter, r *http.Request, browser app.BrowserGrant) {
+func (h *handler) beginBrowserCall(w http.ResponseWriter, r *http.Request, browser app.ConnectionActor) {
 	var input ConnectionBeginCallRequest
 	if !decodeBody(w, r, &input, false) {
 		return
@@ -67,13 +68,14 @@ func (h *handler) beginBrowserCall(w http.ResponseWriter, r *http.Request, brows
 // @Accept json
 // @Produce json
 // @Security BrowserCookie
+// @Security ApprovalLink && ApprovalPage
 // @Param Origin header string true "Exact local service origin"
 // @Param id path string true "32-character lowercase hexadecimal connection ID"
 // @Param request body ConnectionReturnCallRequest true "Record that the wallet call ended"
 // @Success 200 {object} ConnectionExecutionResponse
-// @Failure 400,401,403,404,405,409,413,415,500 {object} ErrorResponse
+// @Failure 400,401,403,404,405,410,409,413,415,500 {object} ErrorResponse
 // @Router /browser/connections/{id}/execution/return [post]
-func (h *handler) returnBrowserCall(w http.ResponseWriter, r *http.Request, browser app.BrowserGrant) {
+func (h *handler) returnBrowserCall(w http.ResponseWriter, r *http.Request, browser app.ConnectionActor) {
 	var input ConnectionReturnCallRequest
 	if !decodeBody(w, r, &input, false) {
 		return
@@ -88,13 +90,14 @@ func (h *handler) returnBrowserCall(w http.ResponseWriter, r *http.Request, brow
 // @Accept json
 // @Produce json
 // @Security BrowserCookie
+// @Security ApprovalLink && ApprovalPage
 // @Param Origin header string true "Exact local service origin"
 // @Param id path string true "32-character lowercase hexadecimal connection ID"
 // @Param request body ConnectionConsentRequest true "Confirm a connection with a wallet binding"
 // @Success 200 {object} ConnectionResponse
-// @Failure 400,401,403,404,405,409,413,415,500 {object} ErrorResponse
+// @Failure 400,401,403,404,405,410,409,413,415,500 {object} ErrorResponse
 // @Router /browser/connections/{id}/execution/complete [post]
-func (h *handler) completeBrowserConnection(w http.ResponseWriter, r *http.Request, browser app.BrowserGrant) {
+func (h *handler) completeBrowserConnection(w http.ResponseWriter, r *http.Request, browser app.ConnectionActor) {
 	var input ConnectionConsentRequest
 	if !decodeBodyLimit(w, r, &input, false, MaxConnectionBody) {
 		return
@@ -114,13 +117,14 @@ func (h *handler) completeBrowserConnection(w http.ResponseWriter, r *http.Reque
 // @Accept json
 // @Produce json
 // @Security BrowserCookie
+// @Security ApprovalLink && ApprovalPage
 // @Param Origin header string true "Exact local service origin"
 // @Param id path string true "32-character lowercase hexadecimal connection ID"
 // @Param request body ConnectionExecutionRequest true "Reject the connection"
 // @Success 200 {object} ConnectionResponse
-// @Failure 400,401,403,404,405,409,413,415,500 {object} ErrorResponse
+// @Failure 400,401,403,404,405,410,409,413,415,500 {object} ErrorResponse
 // @Router /browser/connections/{id}/execution/reject [post]
-func (h *handler) rejectBrowserConnection(w http.ResponseWriter, r *http.Request, browser app.BrowserGrant) {
+func (h *handler) rejectBrowserConnection(w http.ResponseWriter, r *http.Request, browser app.ConnectionActor) {
 	var input ConnectionExecutionRequest
 	if !decodeBody(w, r, &input, false) {
 		return

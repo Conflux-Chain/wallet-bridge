@@ -7,7 +7,7 @@
         "description": "Local service access, browser authorization, client connection/Session and transaction lifecycle, browser execution coordination, wallet handoff and connection consent.",
         "title": "Wallet Bridge Local API",
         "contact": {},
-        "version": "1.18"
+        "version": "1.19"
     },
     "host": "127.0.0.1:18765",
     "basePath": "/api/v1",
@@ -350,9 +350,13 @@
                 "security": [
                     {
                         "BrowserCookie": []
+                    },
+                    {
+                        "ApprovalLink": [],
+                        "ApprovalPage": []
                     }
                 ],
-                "description": "Requires a valid management cookie. Same-origin GET may omit Origin. Any supplied Origin must match the local service. Accepts no body or query parameters. No execution returns 404 execution_not_found. Reads neither normalize stale phases nor acquire ownership or renew heartbeat/Session lifetime; subsequent mutations check liveness transactionally. No browser grant ID or secret is returned.",
+                "description": "Same-origin GET may omit Origin. Any supplied Origin must match the local service. Accepts no body or query parameters. No execution returns 404 execution_not_found. Reads neither normalize stale phases nor acquire ownership or renew heartbeat/Session lifetime; subsequent mutations check liveness transactionally. No browser grant ID or secret is returned.",
                 "produces": [
                     "application/json"
                 ],
@@ -409,6 +413,12 @@
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
                     },
+                    "410": {
+                        "description": "Gone",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
                     "500": {
                         "description": "Internal Server Error",
                         "schema": {
@@ -423,6 +433,10 @@
                 "security": [
                     {
                         "BrowserCookie": []
+                    },
+                    {
+                        "ApprovalLink": [],
+                        "ApprovalPage": []
                     }
                 ],
                 "description": "Newly committed handoff grants invoke once. Retry with the same callId and previousCallId after a lost response. Only invoke=true authorizes this page to open the wallet. JSON body limit: 1024 bytes. No query parameters.",
@@ -501,6 +515,12 @@
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
                     },
+                    "410": {
+                        "description": "Gone",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
                     "413": {
                         "description": "Request Entity Too Large",
                         "schema": {
@@ -527,9 +547,13 @@
                 "security": [
                     {
                         "BrowserCookie": []
+                    },
+                    {
+                        "ApprovalLink": [],
+                        "ApprovalPage": []
                     }
                 ],
-                "description": "Requires management cookie and exact local Origin; the cookie supplies the browser subject, never the JSON body. Body contains only a fresh execution id, limited to 1024 bytes; query parameters are rejected. Retry with the same id; a matching retry does not renew heartbeat. Another owner/phase or occupied global wallet slot returns 409. Query the original request/execution instead of automatically generating a replacement id. Claiming never invokes a wallet or creates a Session.",
+                "description": "Requires the exact local Origin. Ownership comes from the management cookie or the approval link and private page key. Body contains only a fresh execution id, limited to 1024 bytes; query parameters are rejected. Retry with the same id; a matching retry does not renew heartbeat. Another owner/phase or occupied global wallet slot returns 409. Query the original request/execution instead of automatically generating a replacement id. Claiming never invokes a wallet or creates a Session.",
                 "consumes": [
                     "application/json"
                 ],
@@ -605,6 +629,12 @@
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
                     },
+                    "410": {
+                        "description": "Gone",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
                     "413": {
                         "description": "Request Entity Too Large",
                         "schema": {
@@ -637,6 +667,10 @@
                 "security": [
                     {
                         "BrowserCookie": []
+                    },
+                    {
+                        "ApprovalLink": [],
+                        "ApprovalPage": []
                     }
                 ],
                 "description": "Submit after explicit consent with the actual wallet, account and network. A matching retry returns the committed connection and Session ID. JSON body limit: 8192 bytes. No query parameters.",
@@ -715,6 +749,12 @@
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
                     },
+                    "410": {
+                        "description": "Gone",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
                     "413": {
                         "description": "Request Entity Too Large",
                         "schema": {
@@ -741,9 +781,13 @@
                 "security": [
                     {
                         "BrowserCookie": []
+                    },
+                    {
+                        "ApprovalLink": [],
+                        "ApprovalPage": []
                     }
                 ],
-                "description": "Requires management cookie and exact local Origin. Body contains only the current execution id, limited to 1024 bytes; no query parameters. Does not extend the connection deadline or Session lifetime. Stale, interrupted, replaced or terminal executions cannot be revived by a heartbeat; query after a 409.",
+                "description": "Requires the exact local Origin. Body contains only the current execution id, limited to 1024 bytes; no query parameters. Does not extend the connection deadline or Session lifetime. Stale, interrupted, replaced or terminal executions cannot be revived by a heartbeat; query after a 409.",
                 "consumes": [
                     "application/json"
                 ],
@@ -819,6 +863,12 @@
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
                     },
+                    "410": {
+                        "description": "Gone",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
                     "413": {
                         "description": "Request Entity Too Large",
                         "schema": {
@@ -845,9 +895,13 @@
                 "security": [
                     {
                         "BrowserCookie": []
+                    },
+                    {
+                        "ApprovalLink": [],
+                        "ApprovalPage": []
                     }
                 ],
-                "description": "Requires management cookie and exact local Origin. Body contains only the current execution id, limited to 1024 bytes; no query parameters. Repeating interruption is idempotent. An unfinished wallet handoff remains interrupted_calling and occupies the slot; interruption cannot dismiss its popup or cancel the connection.",
+                "description": "Requires the exact local Origin. Body contains only the current execution id, limited to 1024 bytes; no query parameters. Repeating interruption is idempotent. An unfinished wallet handoff remains interrupted_calling and occupies the slot; interruption cannot dismiss its popup or cancel the connection.",
                 "consumes": [
                     "application/json"
                 ],
@@ -923,6 +977,12 @@
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
                     },
+                    "410": {
+                        "description": "Gone",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
                     "413": {
                         "description": "Request Entity Too Large",
                         "schema": {
@@ -949,9 +1009,13 @@
                 "security": [
                     {
                         "BrowserCookie": []
+                    },
+                    {
+                        "ApprovalLink": [],
+                        "ApprovalPage": []
                     }
                 ],
-                "description": "Requires management cookie and exact local Origin. After the user ends the previous page/wallet operation, submit a fresh execution id and the expected previousId; retry with both unchanged. Body is limited to 1024 bytes; no query parameters. An active request gets a new execution and must recheck wallet/account/network. A terminal request only clears outstanding waiting and returns the original execution as finished; the new id is not installed and no Session is created. Old results cannot complete the new execution. Recovery does not invoke a wallet.",
+                "description": "Requires the exact local Origin. After the user ends the previous page/wallet operation, submit a fresh execution id and the expected previousId; retry with both unchanged. Body is limited to 1024 bytes; no query parameters. An active request gets a new execution and must recheck wallet/account/network. A terminal request only clears outstanding waiting and returns the original execution as finished; the new id is not installed and no Session is created. Old results cannot complete the new execution. Recovery does not invoke a wallet.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1027,6 +1091,12 @@
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
                     },
+                    "410": {
+                        "description": "Gone",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
                     "413": {
                         "description": "Request Entity Too Large",
                         "schema": {
@@ -1059,6 +1129,10 @@
                 "security": [
                     {
                         "BrowserCookie": []
+                    },
+                    {
+                        "ApprovalLink": [],
+                        "ApprovalPage": []
                     }
                 ],
                 "description": "Reject using the current ready execution. A matching replay returns the committed rejection. JSON body limit: 1024 bytes. No query parameters.",
@@ -1137,6 +1211,12 @@
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
                     },
+                    "410": {
+                        "description": "Gone",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
                     "413": {
                         "description": "Request Entity Too Large",
                         "schema": {
@@ -1163,6 +1243,10 @@
                 "security": [
                     {
                         "BrowserCookie": []
+                    },
+                    {
+                        "ApprovalLink": [],
+                        "ApprovalPage": []
                     }
                 ],
                 "description": "Return the same callId after the wallet promise settles. A return never grants consent or establishes a Session. JSON body limit: 1024 bytes. No query parameters.",
@@ -1237,6 +1321,12 @@
                     },
                     "409": {
                         "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "410": {
+                        "description": "Gone",
                         "schema": {
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
@@ -3324,7 +3414,7 @@
                 },
                 "minor": {
                     "type": "integer",
-                    "example": 18
+                    "example": 19
                 }
             }
         },
@@ -3802,7 +3892,8 @@
                         "service.upgrade-stop",
                         "service.upgrade-verify",
                         "browser.open-request",
-                        "browser.approval-link.read"
+                        "browser.approval-link.read",
+                        "browser.approval-link.connections"
                     ]
                 },
                 "challenge": {
@@ -4262,6 +4353,12 @@
             "description": "Value of the approval parameter in the fragment of the link issued for this request.",
             "type": "apiKey",
             "name": "X-Wallet-Bridge-Approval",
+            "in": "header"
+        },
+        "ApprovalPage": {
+            "description": "Random per-page secret (16 bytes as lowercase hex) generated before execution. Keep it through the original wallet call. Do not include it in links.",
+            "type": "apiKey",
+            "name": "X-Wallet-Bridge-Page",
             "in": "header"
         },
         "BrowserCookie": {
