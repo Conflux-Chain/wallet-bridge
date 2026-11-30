@@ -214,6 +214,16 @@ ALTER TABLE wallet_executions ADD COLUMN approval_page_id TEXT
     CHECK ((approval_page_id IS NULL) != (browser_grant_id IS NULL))
     CHECK (approval_page_id IS NULL OR (connection_id IS NOT NULL AND length(approval_page_id) = 32
            AND approval_page_id NOT GLOB '*[^0-9a-f]*'));
+`, `
+CREATE TEMP TABLE scoped_connections AS SELECT * FROM wallet_executions WHERE approval_page_id IS NOT NULL;
+DELETE FROM wallet_executions WHERE approval_page_id IS NOT NULL;
+ALTER TABLE wallet_executions DROP COLUMN approval_page_id;
+ALTER TABLE wallet_executions ADD COLUMN approval_page_id TEXT
+    CHECK ((approval_page_id IS NULL) != (browser_grant_id IS NULL))
+    CHECK (approval_page_id IS NULL OR (length(approval_page_id) = 32 AND approval_page_id NOT GLOB '*[^0-9a-f]*'));
+INSERT INTO wallet_executions (id, connection_id, transaction_id, browser_grant_id, phase, last_seen_at, call_id, approval_page_id)
+SELECT id, connection_id, transaction_id, browser_grant_id, phase, last_seen_at, call_id, approval_page_id FROM scoped_connections;
+DROP TABLE scoped_connections;
 `}
 
 const closeSessionTransactionsV6 = `

@@ -79,7 +79,7 @@ func TestTransactionInterruptionAcknowledge(t *testing.T) {
 	_, other, _ := executionFixture(t, s, 3)
 	at := sent.Add(4 * time.Second)
 	ack := func() (app.TransactionRequest, error) {
-		return s.acknowledgeTransactionInterruption(ctx, ref.TransactionID, other.BrowserGrantID, fixedDecisionTime(at))
+		return s.acknowledgeTransactionInterruption(ctx, app.TransactionReviewRef{TransactionID: ref.TransactionID, BrowserGrantID: other.BrowserGrantID}, fixedDecisionTime(at))
 	}
 	if _, err := ack(); !errors.Is(err, app.ErrTransactionReviewConflict) {
 		t.Fatal("released a live call", err)
@@ -88,7 +88,7 @@ func TestTransactionInterruptionAcknowledge(t *testing.T) {
 	if _, err := s.ClaimConnectionExecution(ctx, other, at); !errors.Is(err, app.ErrWalletBusy) {
 		t.Fatal("another request claimed the unresolved popup", err)
 	}
-	if _, err := s.acknowledgeTransactionInterruption(ctx, ref.TransactionID, "000000000000000000000000000000ff", fixedDecisionTime(at)); !errors.Is(err, app.ErrInvalidBrowserCredential) {
+	if _, err := s.acknowledgeTransactionInterruption(ctx, app.TransactionReviewRef{TransactionID: ref.TransactionID, BrowserGrantID: "000000000000000000000000000000ff"}, fixedDecisionTime(at)); !errors.Is(err, app.ErrInvalidBrowserCredential) {
 		t.Fatal("unauthorized acknowledgment", err)
 	}
 	req, err := ack()
@@ -117,7 +117,7 @@ func TestTransactionInterruptionAcknowledge(t *testing.T) {
 	if req, err := s.recordTransactionHash(ctx, ref, walletHash, fixedDecisionTime(later)); err != nil || req.TxHash != walletHash {
 		t.Fatal("late wallet reply", req, err)
 	}
-	req, err = s.acknowledgeTransactionInterruption(ctx, ref.TransactionID, other.BrowserGrantID, fixedDecisionTime(later))
+	req, err = s.acknowledgeTransactionInterruption(ctx, app.TransactionReviewRef{TransactionID: ref.TransactionID, BrowserGrantID: other.BrowserGrantID}, fixedDecisionTime(later))
 	if err != nil || req.State != app.TransactionSent || req.TxHash != walletHash {
 		t.Fatal("stale acknowledgment lost hash", req, err)
 	}
@@ -129,7 +129,7 @@ func TestTransactionInterruptionPreparation(t *testing.T) {
 	ref, input, _, now := sendFixture(t, s)
 	applyReview(t, s, ref, app.ReviewCommand{Action: app.BeginPreparationCall, CallID: input.CallID}, now, nil)
 	applyReview(t, s, ref, app.ReviewCommand{Action: app.InterruptReview}, now, nil)
-	if _, err := s.acknowledgeTransactionInterruption(ctx, ref.TransactionID, ref.BrowserGrantID, fixedDecisionTime(now)); !errors.Is(err, app.ErrTransactionReviewConflict) {
+	if _, err := s.acknowledgeTransactionInterruption(ctx, app.TransactionReviewRef{TransactionID: ref.TransactionID, BrowserGrantID: ref.BrowserGrantID}, fixedDecisionTime(now)); !errors.Is(err, app.ErrTransactionReviewConflict) {
 		t.Fatal("send acknowledgment released a preparation call", err)
 	}
 	req, err := s.GetTransactionRequest(ctx, ref.TransactionID, now)
@@ -171,7 +171,7 @@ func TestTransactionInterruptionConcurrentHash(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
 		<-start
-		_, err := second.acknowledgeTransactionInterruption(ctx, ref.TransactionID, ref.BrowserGrantID, fixedDecisionTime(now))
+		_, err := second.acknowledgeTransactionInterruption(ctx, app.TransactionReviewRef{TransactionID: ref.TransactionID, BrowserGrantID: ref.BrowserGrantID}, fixedDecisionTime(now))
 		done <- err
 	}()
 	close(start)

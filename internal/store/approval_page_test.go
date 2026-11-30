@@ -61,6 +61,28 @@ func TestApprovalPageConnectionDecision(t *testing.T) {
 	}
 }
 
+func TestTransactionApprovalOwnerMigration(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "data")
+	old := openConnectionSchema(t, dir, 13)
+	req := createPendingConnection(t, old, 1)
+	at := req.CreatedAt.Add(time.Second)
+	ref := app.ConnectionExecutionRef{ConnectionID: req.ID, ID: strings.Repeat("a", 32), ApprovalPageID: strings.Repeat("b", 32)}
+	claimExecution(t, old, ref, at)
+	call := app.ConnectionCallRef{ConnectionExecutionRef: ref, CallID: strings.Repeat("c", 32)}
+	if _, err := old.BeginConnectionCall(t.Context(), call, "", at); err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+	s := openTestStore(t, dir)
+	got, err := s.GetConnectionExecution(t.Context(), req.ID)
+	if err != nil || got.ConnectionExecutionRef != ref || got.CallID != call.CallID || got.Phase != app.ExecutionCalling {
+		t.Fatal("migration lost active scoped connection", got, err)
+	}
+	if _, err := s.ReturnConnectionCall(t.Context(), call, at); err != nil {
+		t.Fatal("original page lost ownership", err)
+	}
+}
+
 func TestApprovalPageConnectionLateReturn(t *testing.T) {
 	ctx := t.Context()
 	s := openTestStore(t, filepath.Join(t.TempDir(), "data"))

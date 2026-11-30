@@ -9,8 +9,28 @@ import (
 	"github.com/Conflux-Chain/wallet-bridge/internal/app"
 )
 
-const reviewSelect = `SELECT transaction_id, id, browser_grant_id, phase, last_seen_at, coalesce(call_id, '')
+const reviewSelect = `SELECT transaction_id, id, coalesce(browser_grant_id, ''), coalesce(approval_page_id, ''), phase, last_seen_at, coalesce(call_id, '')
 FROM wallet_executions WHERE transaction_id = ?`
+
+func requireTransactionActor(ctx context.Context, tx *sql.Tx, ref app.TransactionReviewRef, now time.Time) error {
+	switch {
+	case ref.ApprovalPageID == "" && validID(ref.BrowserGrantID):
+		return requireActiveGrant(ctx, tx, ref.BrowserGrantID, now)
+	case ref.BrowserGrantID == "" && validID(ref.ApprovalPageID):
+		// The adapter has verified this page's proof for ref.TransactionID.
+		return nil
+	default:
+		return app.ErrInvalidTransaction
+	}
+}
+
+func checkTransactionExecution(ctx context.Context, tx *sql.Tx, ref app.TransactionReviewRef, now time.Time) error {
+	if err := requireTransactionActor(ctx, tx, ref, now); err != nil {
+		return err
+	}
+	_, err := maintainWalletExecutions(ctx, tx, now, false)
+	return err
+}
 
 func (s *Store) GetTransactionReview(ctx context.Context, id string) (*app.TransactionReview, error) {
 	return scanReview(s.db.QueryRowContext(ctx, reviewSelect, id))
@@ -31,7 +51,7 @@ WHERE r.id = ?`, id).Scan(&status.Phase, &status.RecoverFromID)
 func scanReview(row *sql.Row) (*app.TransactionReview, error) {
 	var review app.TransactionReview
 	var seen int64
-	err := row.Scan(&review.TransactionID, &review.ID, &review.BrowserGrantID, &review.Phase, &seen, &review.CallID)
+	err := row.Scan(&review.TransactionID, &review.ID, &review.BrowserGrantID, &review.ApprovalPageID, &review.Phase, &seen, &review.CallID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -49,7 +69,7 @@ func (s *Store) ApplyTransactionReview(ctx context.Context, ref app.TransactionR
 }
 
 func (s *Store) applyTransactionReview(ctx context.Context, ref app.TransactionReviewRef, cmd app.ReviewCommand, clock func() time.Time) (app.ReviewResult, error) {
-	if !validID(ref.TransactionID) || !validID(ref.ID) || !validID(ref.BrowserGrantID) || !validReviewCommand(ref, cmd) {
+	if !validID(ref.TransactionID) || !validID(ref.ID) || !validReviewCommand(ref, cmd) {
 		return app.ReviewResult{}, app.ErrInvalidTransaction
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -62,7 +82,7 @@ func (s *Store) applyTransactionReview(ctx context.Context, ref app.TransactionR
 	if !validTime(now) {
 		return app.ReviewResult{}, app.ErrInvalidTransaction
 	}
-	if err := checkWalletExecution(ctx, tx, ref.BrowserGrantID, now); err != nil {
+	if err := checkTransactionExecution(ctx, tx, ref, now); err != nil {
 		return app.ReviewResult{}, err
 	}
 	req, err := transactionStatusInTx(ctx, tx, ref.TransactionID, now, false)
@@ -110,10 +130,10 @@ func saveReview(ctx context.Context, tx *sql.Tx, previousID string, next app.Tra
 		}
 	}
 	_, err := tx.ExecContext(ctx, `INSERT INTO wallet_executions
-(transaction_id, id, browser_grant_id, phase, last_seen_at, call_id) VALUES (?, ?, ?, ?, ?, nullif(?, ''))
-ON CONFLICT (transaction_id) DO UPDATE SET id=excluded.id, browser_grant_id=excluded.browser_grant_id,
+(transaction_id, id, browser_grant_id, approval_page_id, phase, last_seen_at, call_id) VALUES (?, ?, nullif(?, ''), nullif(?, ''), ?, ?, nullif(?, ''))
+ON CONFLICT (transaction_id) DO UPDATE SET id=excluded.id, browser_grant_id=excluded.browser_grant_id, approval_page_id=excluded.approval_page_id,
 phase=excluded.phase, last_seen_at=excluded.last_seen_at, call_id=excluded.call_id`,
-		next.TransactionID, next.ID, next.BrowserGrantID, next.Phase, next.LastSeenAt.UnixMilli(), next.CallID)
+		next.TransactionID, next.ID, next.BrowserGrantID, next.ApprovalPageID, next.Phase, next.LastSeenAt.UnixMilli(), next.CallID)
 	return executionWriteError(err, app.ErrTransactionReviewConflict)
 }
 
@@ -167,6 +187,9 @@ func decideReview(current app.TransactionReview, ref app.TransactionReviewRef, c
 			return app.ReviewResult{}, app.ErrTransactionReviewConflict
 		}
 		if !pending {
+			if ref.ApprovalPageID != "" && ref.ApprovalPageID != current.ApprovalPageID {
+				return app.ReviewResult{}, app.ErrTransactionReviewConflict
+			}
 			current.Phase = app.ExecutionFinished
 			break
 		}

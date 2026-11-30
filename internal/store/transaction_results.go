@@ -33,7 +33,7 @@ func (s *Store) recordTransactionError(ctx context.Context, ref app.TransactionS
 }
 
 func (s *Store) recordWalletResult(ctx context.Context, ref app.TransactionSendRef, state app.TransactionState, hash string, clock func() time.Time) (app.TransactionRequest, error) {
-	if !validID(ref.TransactionID) || !validID(ref.ID) || !validID(ref.BrowserGrantID) || !validID(ref.CallID) {
+	if !validID(ref.TransactionID) || !validID(ref.ID) || !validID(ref.CallID) {
 		return app.TransactionRequest{}, app.ErrInvalidTransaction
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -42,7 +42,7 @@ func (s *Store) recordWalletResult(ctx context.Context, ref app.TransactionSendR
 	}
 	defer tx.Rollback()
 	now := clock()
-	if err := checkWalletExecution(ctx, tx, ref.BrowserGrantID, now); err != nil {
+	if err := checkTransactionExecution(ctx, tx, ref.TransactionReviewRef, now); err != nil {
 		return app.TransactionRequest{}, err
 	}
 	req, err := scanTransactionRequest(tx.QueryRowContext(ctx, transactionSelect+" WHERE id = ?", ref.TransactionID))
@@ -54,12 +54,12 @@ func (s *Store) recordWalletResult(ctx context.Context, ref app.TransactionSendR
 	var matchingCall bool
 	err = tx.QueryRowContext(ctx, `SELECT EXISTS (
   SELECT 1 FROM wallet_executions w
-  JOIN browser_grants original ON original.id = w.browser_grant_id
-  JOIN browser_grants caller ON caller.id = ?
+  LEFT JOIN browser_grants original ON original.id = w.browser_grant_id
+  LEFT JOIN browser_grants caller ON caller.id = ?
   WHERE w.transaction_id = ? AND w.id = ? AND w.call_id = ?
-    AND (caller.id = original.id OR
+    AND (w.approval_page_id = ? OR caller.id = original.id OR
          caller.issued_at >= min(original.expires_at, coalesce(original.revoked_at, original.expires_at))))`,
-		ref.BrowserGrantID, ref.TransactionID, ref.ID, ref.CallID).Scan(&matchingCall)
+		ref.BrowserGrantID, ref.TransactionID, ref.ID, ref.CallID, ref.ApprovalPageID).Scan(&matchingCall)
 	if err != nil {
 		return app.TransactionRequest{}, err
 	}

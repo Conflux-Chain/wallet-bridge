@@ -6,7 +6,7 @@ definitions:
         example: 1
         type: integer
       minor:
-        example: 19
+        example: 20
         type: integer
     type: object
   api.ActiveWalletRequestResponse:
@@ -343,6 +343,7 @@ definitions:
         - browser.open-request
         - browser.approval-link.read
         - browser.approval-link.connections
+        - browser.approval-link.transactions
         items:
           type: string
         type: array
@@ -669,7 +670,7 @@ info:
     and transaction lifecycle, browser execution coordination, wallet handoff and
     connection consent.
   title: Wallet Bridge Local API
-  version: "1.19"
+  version: "1.20"
 paths:
   /browser/activity:
     get:
@@ -1781,9 +1782,10 @@ paths:
       summary: Read a transaction for browser review
   /browser/transactions/{id}/acknowledge:
     post:
-      description: Any authorized management page may confirm that the original popup
-        has been handled. Releases its slot and preserves the original transaction
-        for a late wallet report. Accepts an empty body or {}.
+      description: The original scoped sender or any authorized management page may
+        confirm that the original popup has been handled. Releases its slot and preserves
+        the original transaction for a late wallet report. Accepts an empty body or
+        {}.
       parameters:
       - description: Exact local service origin
         in: header
@@ -1826,6 +1828,10 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/api.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "413":
           description: Request Entity Too Large
           schema:
@@ -1840,6 +1846,8 @@ paths:
             $ref: '#/definitions/api.ErrorResponse'
       security:
       - BrowserCookie: []
+      - ApprovalLink: []
+        ApprovalPage: []
       summary: Acknowledge an interrupted wallet send
   /browser/transactions/{id}/execution:
     get:
@@ -1879,12 +1887,18 @@ paths:
           description: Method Not Allowed
           schema:
             $ref: '#/definitions/api.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
             $ref: '#/definitions/api.ErrorResponse'
       security:
       - BrowserCookie: []
+      - ApprovalLink: []
+        ApprovalPage: []
       summary: Observe transaction review progress
     post:
       consumes:
@@ -1943,6 +1957,10 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/api.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "413":
           description: Request Entity Too Large
           schema:
@@ -1961,11 +1979,14 @@ paths:
             $ref: '#/definitions/api.ErrorResponse'
       security:
       - BrowserCookie: []
+      - ApprovalLink: []
+        ApprovalPage: []
       summary: Coordinate a review or a wallet preparation call
   /browser/transactions/{id}/reject:
     post:
-      description: Also accepts a queued request. Returns the effective state if cancellation,
-        expiry or wallet handoff already took effect. Accepts an empty body or {}.
+      description: Also accepts a queued request. A scoped page may reject before
+        the deadline and wallet handoff. Management pages can also retrieve the effective
+        state after handoff, cancellation or expiry. Accepts an empty body or {}.
       parameters:
       - description: Exact local service origin
         in: header
@@ -2004,6 +2025,14 @@ paths:
           description: Method Not Allowed
           schema:
             $ref: '#/definitions/api.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "413":
           description: Request Entity Too Large
           schema:
@@ -2018,15 +2047,17 @@ paths:
             $ref: '#/definitions/api.ErrorResponse'
       security:
       - BrowserCookie: []
+      - ApprovalLink: []
+        ApprovalPage: []
       summary: Reject a pending transaction from its review page
   /browser/transactions/{id}/result:
     post:
       consumes:
       - application/json
       description: Supply exactly one of txHash or errorCode. Use code 0 when the
-        provider gives no code. A valid replacement browser authorization may submit
-        the original identifiers after the initial grant ends. A late hash can resolve
-        an uncertain result.
+        provider gives no code. The original scoped page can report its send even
+        after expiry or restart. Management sends accept a replacement grant after
+        the original grant ends. A late hash can resolve an uncertain result.
       parameters:
       - description: Exact local service origin
         in: header
@@ -2075,6 +2106,10 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/api.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "413":
           description: Request Entity Too Large
           schema:
@@ -2089,6 +2124,8 @@ paths:
             $ref: '#/definitions/api.ErrorResponse'
       security:
       - BrowserCookie: []
+      - ApprovalLink: []
+        ApprovalPage: []
       summary: Report the result of the original wallet send
   /browser/transactions/{id}/send:
     post:
@@ -2145,6 +2182,10 @@ paths:
           description: Conflict
           schema:
             $ref: '#/definitions/api.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
         "413":
           description: Request Entity Too Large
           schema:
@@ -2159,6 +2200,8 @@ paths:
             $ref: '#/definitions/api.ErrorResponse'
       security:
       - BrowserCookie: []
+      - ApprovalLink: []
+        ApprovalPage: []
       summary: Obtain a one-time transaction send permit
   /connections:
     post:
