@@ -42,6 +42,23 @@ func parseActivityCursor(value string) *app.ActivityKey {
 	return &app.ActivityKey{CreatedAt: time.UnixMilli(created), ID: id, Kind: app.WalletRequestKind(kind)}
 }
 
+func ValidActivityCursor(value string) bool { return parseActivityCursor(value) != nil }
+
+// @Summary List local wallet activity for CLI and MCP clients
+// @Description Returns a read-only page, newest requests first. Does not renew Sessions.
+// @Produce json
+// @Security ServiceBearer
+// @Param limit query int false "Page size (default 50)" minimum(1) maximum(50)
+// @Param after query string false "Pass nextAfter from the previous page"
+// @Success 200 {object} ActivityListResponse
+// @Failure 400,401,403,405,500 {object} ErrorResponse
+// @Router /activity [get]
+func (h *handler) clientActivity(w http.ResponseWriter, r *http.Request) {
+	if method(w, r, http.MethodGet) && h.authorize(w, r) {
+		h.listActivity(w, r)
+	}
+}
+
 // @Summary List local wallet activity
 // @Description Lists connection and transaction requests newest first, including pending requests and the latest wallet outcome. Requires a browser management cookie. Reading activity does not renew a Session or claim the wallet.
 // @Produce json
@@ -51,7 +68,7 @@ func parseActivityCursor(value string) *app.ActivityKey {
 // @Success 200 {object} ActivityListResponse
 // @Failure 400,401,403,405,500 {object} ErrorResponse
 // @Router /browser/activity [get]
-func (h *handler) listActivity(w http.ResponseWriter, r *http.Request, grant app.BrowserGrant) {
+func (h *handler) listActivity(w http.ResponseWriter, r *http.Request) {
 	if r.ContentLength != 0 || len(r.TransferEncoding) != 0 {
 		failure(w, http.StatusBadRequest, "bad_request", "Activity reads accept no body")
 		return
@@ -68,7 +85,7 @@ func (h *handler) listActivity(w http.ResponseWriter, r *http.Request, grant app
 			return
 		}
 	}
-	records, err := h.config.Connections.Activity(r.Context(), grant, after, limit+1)
+	records, err := h.config.Connections.Activity(r.Context(), after, limit+1)
 	if err != nil {
 		connectionFailure(w, err)
 		return

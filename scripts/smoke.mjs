@@ -93,7 +93,7 @@ try {
     const { tools } = await request('tools/list', {});
     assert.deepEqual(tools.map(tool => tool.name).sort(), [
       'cancel_connection', 'cancel_transaction', 'close_session', 'create_connection',
-      'create_transaction', 'get_connection', 'get_session', 'get_transaction',
+      'create_transaction', 'get_connection', 'get_session', 'get_transaction', 'list_activity',
     ]);
     const create = tools.find(tool => tool.name === 'create_connection');
     assert.deepEqual([...create.inputSchema.required].sort(), ['chainId', 'requestId']);

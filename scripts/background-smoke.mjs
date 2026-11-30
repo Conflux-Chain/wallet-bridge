@@ -5,6 +5,7 @@ import { createServer, request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withMCP } from '../web/tests/e2e/mcp-stdio.ts';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const goos = process.platform === 'win32' ? 'windows' : process.platform;
@@ -99,6 +100,30 @@ try {
   assert.equal((await run('status')).state, 'stopped');
   assert.equal((await run('stop')).state, 'stopped');
   mayHaveService = true;
+  const history = ['activity', 'list', '--data-dir', data];
+  assert.equal((await runCLI([...history, '--limit', '0', '--json'], 2)).code, 'bad_request');
+  assert.equal((await runCLI([...history, '--after', 'bad', '--json'], 2)).code, 'bad_request');
+  assert.deepEqual(await runCLI([...history, '--json']), { activities: [] });
+  assert.match(await runCLI(history, 0, false), /No wallet activity/);
+  const create = ['connect', '--chain-id', '71', '--no-open', '--no-wait', '--json', '--data-dir', data];
+  const older = await runCLI(create);
+  await runCLI(['connection', 'cancel', older.id, '--json', '--data-dir', data]);
+  const newer = await runCLI(create);
+  const newest = await runCLI([...history, '--limit', '1', '--json']);
+  assert.equal(newest.activities[0].id, newer.id);
+  assert.ok(newest.nextAfter);
+  assert.ok((await runCLI([...history, '--limit', '1'], 0, false)).includes(newest.nextAfter));
+  await run('stop');
+  await withMCP({ binary, env, args: ['--data-dir', data], clientInfo: { name: 'history-test', version: '1' } }, async (_init, request) => {
+    const list = (args) => request('tools/call', { name: 'list_activity', arguments: args });
+    assert.deepEqual((await list({ limit: 1 })).structuredContent, newest);
+    const last = (await list({ after: newest.nextAfter })).structuredContent;
+    assert.equal(last.activities.length, 1);
+    assert.equal(last.activities[0].id, older.id);
+    assert.equal(last.activities[0].state, 'canceled');
+    assert.equal(last.nextAfter, undefined);
+    assert.equal((await list({ limit: 0 })).isError, true);
+  });
   const firstTicket = await authorizationLink();
   const restarted = await run('ensure');
   assert.equal(restarted.state, 'running');

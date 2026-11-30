@@ -23,6 +23,10 @@ func Run(ctx context.Context, info buildinfo.Info, dataDir string) error {
 	})
 	tools := walletTools{dataDir: dataDir, uiEmbedded: info.UIEmbedded}
 	sdk.AddTool(server, &sdk.Tool{
+		Name: "list_activity", Description: "Read one page of local wallet activity, newest requests first. To continue, pass nextAfter as after. No wallet connection is needed.",
+		Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true},
+	}, tools.listActivity)
+	sdk.AddTool(server, &sdk.Tool{
 		Name:        "create_connection",
 		Description: "Request a wallet connection on the specified EVM network. Generate a fresh random requestId before calling. Keep it and all input unchanged for retries. Show the returned approval link to the user immediately, then poll get_connection while the task is active.",
 		Annotations: &sdk.ToolAnnotations{IdempotentHint: true, DestructiveHint: new(false)},

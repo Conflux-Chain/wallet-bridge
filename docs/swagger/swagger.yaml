@@ -6,7 +6,7 @@ definitions:
         example: 1
         type: integer
       minor:
-        example: 22
+        example: 23
         type: integer
     type: object
   api.ActiveWalletRequestResponse:
@@ -346,6 +346,7 @@ definitions:
         - browser.approval-link.transactions
         - browser.approval-link.connection-page
         - browser.approval-link.transaction-page
+        - activity.list
         items:
           type: string
         type: array
@@ -672,8 +673,53 @@ info:
     and transaction lifecycle, browser execution coordination, wallet handoff and
     connection consent.
   title: Wallet Bridge Local API
-  version: "1.22"
+  version: "1.23"
 paths:
+  /activity:
+    get:
+      description: Returns a read-only page, newest requests first. Does not renew
+        Sessions.
+      parameters:
+      - description: Page size (default 50)
+        in: query
+        maximum: 50
+        minimum: 1
+        name: limit
+        type: integer
+      - description: Pass nextAfter from the previous page
+        in: query
+        name: after
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.ActivityListResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "405":
+          description: Method Not Allowed
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - ServiceBearer: []
+      summary: List local wallet activity for CLI and MCP clients
   /browser/activity:
     get:
       description: Lists connection and transaction requests newest first, including
