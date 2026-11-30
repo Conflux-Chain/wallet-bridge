@@ -19,7 +19,7 @@
 | 7-6c-3 | CLI 提供单笔审批链接 | Windows 打包程序与 Chrome 的 64 项回归、三平台 CI 通过。全新配置完成连接和模拟发送，链接重试、错误地址、签发期间结束及浏览器打开失败的专项用例重复 10 次通过 | 已合并 [#111](https://github.com/Conflux-Chain/wallet-bridge/pull/111) |
 | 7-6c-4 | MCP 向 Codex 提供单笔审批链接 | Windows 打包程序与 Chrome 的 64 项回归通过。STDIO 客户端和服务重启后取回同一链接与期限，无管理 cookie 的浏览器完成连接和交易审阅，按原 ID 查回模拟钱包的迟到哈希 | 已合并 [#112](https://github.com/Conflux-Chain/wallet-bridge/pull/112)，三平台 CI 通过。用户决定在第 2 轮统一体验 |
 | 7-6d | CLI 与 Codex 查看历史 | Windows 打包 CLI 与 STDIO 测试通过，覆盖空历史、已有记录、跨客户端分页和重启。HTTP 验证只读权限及 Session 空闲时间 | 已合并 [#113](https://github.com/Conflux-Chain/wallet-bridge/pull/113)，三平台 CI 通过 |
-| 7-7 | 下一轮本地候选与体验指南 | 从 00a1380 构建 v0.1.0 三平台程序并核对清单，[指南和反馈表](../../local-trials/v0.1.0/round-02/guide.md)对应六项原反馈 | 候选已生成，待统一体验 |
+| 7-7 | 下一轮本地候选与体验指南 | 从 00a1380 构建 v0.1.0 三平台程序并核对清单，用户确认六项原反馈全部通过 | 已合并 [#114](https://github.com/Conflux-Chain/wallet-bridge/pull/114)，[第 2 轮复测结果](../../local-trials/v0.1.0/round-02/feedback.md)已记录 |
 
 各 PR 从已合并的 `main` 开始。产品决定见[反馈处理方案](design.md)，本轮验收以[spec](spec.md)为准。
 
