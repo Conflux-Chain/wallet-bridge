@@ -33,7 +33,8 @@ export async function waitingSend(page: Page) {
   const sessionId = await createSession(page, '0x47');
   const result = await waitingCLI(['transaction', 'send', '--session-id', sessionId, '--chain-id', '71',
     '--from', account, '--to', to, '--value', '13', '--data', '0x0001', '--gas', '75000', '--no-open', '--json']);
-  expect(result.receipt).toMatchObject({state: 'pending', url: origin + '/?transaction=' + result.receipt.id});
+  expect(result.receipt.state).toBe('pending');
+  expect(result.receipt.url.startsWith(origin + '/?transaction=' + result.receipt.id + '#approval=')).toBe(true);
   return result;
 }
 

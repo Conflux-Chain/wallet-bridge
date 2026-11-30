@@ -72,16 +72,17 @@ func runConnect(args []string, deps Dependencies, stdout, stderr io.Writer) int 
 	defer stop()
 	c, err := deps.NewClient(*dir)
 	if err == nil {
-		err = c.EnsureConnectionApproval(ctx)
+		err = c.EnsureApprovalPage(ctx, "connection")
 	}
 	if err != nil {
-		return connectError(ctx, stderr, opts.asJSON, "", err)
+		return requestCommandError(ctx, stderr, opts.asJSON, "connection", "", "", err)
 	}
 	opts.input.ID = client.NewConnectionID()
 	return submitConnect(ctx, c, opts, deps.OpenBrowser, stdout, stderr)
 }
 
 type connectionClient interface {
+	ApprovalLink(context.Context, string, string, string) (string, error)
 	CreateConnection(context.Context, api.ConnectionCreateRequest) (api.ConnectionResponse, error)
 	GetConnection(context.Context, string) (api.ConnectionResponse, error)
 	GetSession(context.Context, string) (api.SessionResponse, error)
@@ -89,53 +90,62 @@ type connectionClient interface {
 
 type connectResult struct {
 	api.ConnectionResponse
-	URL     string               `json:"url"`
+	URL     string               `json:"url,omitempty"`
 	Session *api.SessionResponse `json:"session,omitempty"`
 }
 
 func submitConnect(ctx context.Context, c connectionClient, opts connectOptions, open func(string) error, stdout, stderr io.Writer) int {
 	id := opts.input.ID
+	var url string
+	fail := func(err error) int { return requestCommandError(ctx, stderr, opts.asJSON, "connection", id, url, err) }
 	request, err := c.CreateConnection(ctx, opts.input)
 	var failure *client.Error
 	if ctx.Err() == nil && errors.As(err, &failure) && failure.Code == "request_failed" {
 		request, err = c.CreateConnection(ctx, opts.input)
 	}
-	if err != nil {
-		return connectError(ctx, stderr, opts.asJSON, id, err)
-	}
-	result := connectResult{ConnectionResponse: request, URL: api.Origin + "/?connection=" + id}
-	if !opts.noWait {
-		if err := writeConnectResult(stderr, opts.asJSON, result); err != nil {
-			return connectError(ctx, stderr, opts.asJSON, id, err)
+	if err == nil && request.State == "pending" {
+		url, err = c.ApprovalLink(ctx, "connection", id, request.ExpiresAt)
+		if errors.As(err, &failure) && failure.Code == "approval_unavailable" {
+			request, err = c.GetConnection(ctx, id)
 		}
 	}
-	if !opts.noOpen && request.State == "pending" && ctx.Err() == nil {
+	if err != nil {
+		return fail(err)
+	}
+	result := connectResult{ConnectionResponse: request, URL: url}
+	if !opts.noWait {
+		if err := writeConnectResult(stderr, opts.asJSON, result); err != nil {
+			return fail(err)
+		}
+	}
+	if !opts.noOpen && url != "" && ctx.Err() == nil {
 		if err := open(result.URL); err != nil {
-			return connectError(ctx, stderr, opts.asJSON, id, &client.Error{Code: "browser_open_failed", Message: "Open the request URL in the authorized browser"})
+			return fail(&client.Error{Code: "browser_open_failed", Message: "Open the complete approval URL in the browser with your wallet"})
 		}
 	}
 	if !opts.noWait {
 		result.ConnectionResponse, err = waitConnection(ctx, c, request)
 		if err != nil {
-			return connectError(ctx, stderr, opts.asJSON, id, err)
+			return fail(err)
 		}
 		if result.State != "succeeded" {
-			return connectError(ctx, stderr, opts.asJSON, id, &client.Error{Code: "connection_" + result.State, Message: "Connection " + result.State})
+			url = ""
+			return fail(&client.Error{Code: "connection_" + result.State, Message: "Connection " + result.State})
 		}
 		session, err := c.GetSession(ctx, result.SessionID)
 		if err != nil {
-			return connectError(ctx, stderr, opts.asJSON, id, err)
+			return fail(err)
 		}
 		if session.ConnectionID != id || session.ChainID != opts.input.ChainID || result.ChainID != opts.input.ChainID {
-			return connectError(ctx, stderr, opts.asJSON, id, &client.Error{Code: "request_failed", Message: "The Session does not match the original connection"})
+			return fail(&client.Error{Code: "request_failed", Message: "The Session does not match the original connection"})
 		}
 		if session.State != "active" {
-			return connectError(ctx, stderr, opts.asJSON, id, &client.Error{Code: "session_closed", Message: "The resulting Session has already closed"})
+			return fail(&client.Error{Code: "session_closed", Message: "The resulting Session has already closed"})
 		}
 		result.Session = &session
 	}
 	if err := writeConnectResult(stdout, opts.asJSON, result); err != nil {
-		return connectError(ctx, stderr, opts.asJSON, id, err)
+		return fail(err)
 	}
 	return 0
 }
@@ -165,6 +175,8 @@ func writeConnectResult(out io.Writer, asJSON bool, result connectResult) error 
 		err = json.NewEncoder(out).Encode(result)
 	case result.Session != nil:
 		err = writeSession(out, false, *result.Session)
+	case result.URL == "":
+		err = writeConnection(out, false, result.ConnectionResponse)
 	default:
 		_, err = fmt.Fprintf(out, "Connection %s (%s)\nOpen: %s\nExpires at: %s\n", result.ID, result.State, result.URL, result.ExpiresAt)
 	}
@@ -174,11 +186,7 @@ func writeConnectResult(out io.Writer, asJSON bool, result connectResult) error 
 	return nil
 }
 
-func connectError(ctx context.Context, stderr io.Writer, asJSON bool, id string, err error) int {
-	return requestCommandError(ctx, stderr, asJSON, "connection", id, err)
-}
-
-func requestCommandError(ctx context.Context, stderr io.Writer, asJSON bool, kind, id string, err error) int {
+func requestCommandError(ctx context.Context, stderr io.Writer, asJSON bool, kind, id, url string, err error) int {
 	code := 1
 	var failure *client.Error
 	if ctx.Err() != nil {
@@ -186,10 +194,6 @@ func requestCommandError(ctx context.Context, stderr io.Writer, asJSON bool, kin
 		failure = &client.Error{Code: "interrupted", Message: "The local " + kind + " command was interrupted"}
 	} else if !errors.As(err, &failure) {
 		failure = &client.Error{Code: "request_failed", Message: "Request operation failed"}
-	}
-	url := ""
-	if id != "" {
-		url = api.Origin + "/?" + kind + "=" + id
 	}
 	if asJSON {
 		json.NewEncoder(stderr).Encode(struct {
@@ -200,7 +204,10 @@ func requestCommandError(ctx context.Context, stderr io.Writer, asJSON bool, kin
 	} else {
 		fmt.Fprintln(stderr, failure)
 		if id != "" {
-			fmt.Fprintf(stderr, "Check: wallet-bridge %s get %s (use the same data directory)\nOpen: %s\n", kind, id, url)
+			fmt.Fprintf(stderr, "Check: wallet-bridge %s get %s (use the same data directory)\n", kind, id)
+		}
+		if url != "" {
+			fmt.Fprintln(stderr, "Open:", url)
 		}
 	}
 	return code

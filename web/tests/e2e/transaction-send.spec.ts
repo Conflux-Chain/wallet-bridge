@@ -16,9 +16,10 @@ async function open(page: Page) {
 }
 
 test('a double click sends one frozen payload and a lost hash response only replays the result', async ({ page }) => {
-  const { receipt: { id, url }, done } = await waitingSend(page);
+  const { receipt: { id }, done } = await waitingSend(page);
   await install(page);
-  await page.goto(url);
+  // This management page can read the receipt again after reload.
+  await page.goto('/?transaction=' + id);
   const tx = (await connectionClient('transactions/' + id)).transaction;
   expect(tx).toMatchObject({value: '0xd', data: '0x0001', gas: '0x124f8', chainId: '0x47'});
   const reports: unknown[] = [];

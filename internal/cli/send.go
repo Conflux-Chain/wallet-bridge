@@ -90,46 +90,54 @@ func runSend(args []string, deps Dependencies, stdout, stderr io.Writer) int {
 	defer stop()
 	c, err := deps.NewClient(opts.dir)
 	if err != nil {
-		return requestCommandError(ctx, stderr, opts.asJSON, "transaction", "", err)
+		return requestCommandError(ctx, stderr, opts.asJSON, "transaction", "", "", err)
 	}
-	if err := c.EnsureTransactionApproval(ctx); err != nil {
-		return requestCommandError(ctx, stderr, opts.asJSON, "transaction", "", err)
+	if err := c.EnsureApprovalPage(ctx, "transaction"); err != nil {
+		return requestCommandError(ctx, stderr, opts.asJSON, "transaction", "", "", err)
 	}
 	opts.input.ID = client.NewRequestID()
 	return submitTransaction(ctx, c, opts, deps.OpenBrowser, stdout, stderr)
 }
 
 type transactionClient interface {
+	ApprovalLink(context.Context, string, string, string) (string, error)
 	CreateTransaction(context.Context, api.TransactionCreateRequest) (api.TransactionResponse, error)
 	GetTransaction(context.Context, string) (api.TransactionResponse, error)
 }
 
 type sendResult struct {
 	api.TransactionResponse
-	URL          string `json:"url"`
+	URL          string `json:"url,omitempty"`
 	CheckCommand string `json:"checkCommand,omitempty"`
 }
 
 func submitTransaction(ctx context.Context, c transactionClient, opts sendOptions, open func(string) error, stdout, stderr io.Writer) int {
 	id := opts.input.ID
-	fail := func(err error) int { return requestCommandError(ctx, stderr, opts.asJSON, "transaction", id, err) }
+	var url string
+	fail := func(err error) int { return requestCommandError(ctx, stderr, opts.asJSON, "transaction", id, url, err) }
 	request, err := c.CreateTransaction(ctx, opts.input)
 	var failure *client.Error
 	if ctx.Err() == nil && errors.As(err, &failure) && failure.Code == "request_failed" {
 		request, err = c.CreateTransaction(ctx, opts.input)
 	}
+	if err == nil && request.State == "pending" {
+		url, err = c.ApprovalLink(ctx, "transaction", id, request.ExpiresAt)
+		if errors.As(err, &failure) && failure.Code == "approval_unavailable" {
+			request, err = c.GetTransaction(ctx, id)
+		}
+	}
 	if err != nil {
 		return fail(err)
 	}
-	result := sendResult{TransactionResponse: request, URL: api.Origin + "/?transaction=" + id}
+	result := sendResult{TransactionResponse: request, URL: url}
 	if !opts.noWait {
 		if err := writeSendReceipt(stderr, opts.asJSON, result); err != nil {
 			return fail(&client.Error{Code: "output_error", Message: "Cannot write the transaction request ID"})
 		}
 	}
-	if !opts.noOpen && result.State == "pending" && ctx.Err() == nil {
+	if !opts.noOpen && url != "" && ctx.Err() == nil {
 		if err := open(result.URL); err != nil {
-			return fail(&client.Error{Code: "browser_open_failed", Message: "Open the request URL in the authorized browser"})
+			return fail(&client.Error{Code: "browser_open_failed", Message: "Open the complete approval URL in the browser with your wallet"})
 		}
 	}
 	code := 0
@@ -151,7 +159,7 @@ func submitTransaction(ctx context.Context, c transactionClient, opts sendOption
 		err = json.NewEncoder(stdout).Encode(result)
 	} else {
 		err = writeTransaction(stdout, false, result.TransactionResponse)
-		if err == nil && opts.noWait {
+		if err == nil && opts.noWait && result.URL != "" {
 			_, err = fmt.Fprintln(stdout, "Open:", result.URL)
 		}
 		if err == nil && result.CheckCommand != "" {
@@ -187,11 +195,14 @@ func writeSendReceipt(out io.Writer, asJSON bool, result sendResult) error {
 		return json.NewEncoder(out).Encode(struct {
 			ID        string `json:"id"`
 			State     string `json:"state"`
-			URL       string `json:"url"`
+			URL       string `json:"url,omitempty"`
 			ExpiresAt string `json:"expiresAt"`
 		}{result.ID, result.State, result.URL, result.ExpiresAt})
 	}
-	_, err := fmt.Fprintf(out, "Transaction %s (%s)\nOpen: %s\n", result.ID, result.State, result.URL)
+	_, err := fmt.Fprintf(out, "Transaction %s (%s)\n", result.ID, result.State)
+	if err == nil && result.URL != "" {
+		_, err = fmt.Fprintln(out, "Open:", result.URL)
+	}
 	return err
 }
 

@@ -1,7 +1,6 @@
 // Manual two-wallet acceptance. Only the isolated test service uses this directory.
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
-import { trialApprovalLink } from './trial-approval-link.mjs';
 import { createInterface } from 'node:readline/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, isAbsolute } from 'node:path';
@@ -31,9 +30,8 @@ function interrupt() {
 async function tryScopedConnection() {
   const request = JSON.parse(cli('connect', '--no-wait', '--no-open', '--json', '--chain-id', '71',
     '--client-name', 'Wallet Bridge 验收', '--intent', '核对选定的钱包、账户与网络'));
-  const link = await trialApprovalLink(data, 'connection', request.id);
   console.log('在装有钱包的浏览器中打开完整链接，核对后同意或拒绝本次连接。');
-  console.log(link.href);
+  console.log(request.url);
   const terminal = createInterface({ input: process.stdin, output: process.stdout });
   const controller = new AbortController();
   const cancel = () => controller.abort();
@@ -52,9 +50,7 @@ async function tryScopedConnection() {
 
 async function tryBothWallets() {
   process.on('SIGINT', interrupt);
-  console.log('在装有钱包的 Chrome 测试配置中打开以下一次性授权链接：');
-  console.log(cli('ui', '--print-url').trim());
-  console.log('在同一配置中依次打开终端给出的两个连接链接，分别选择 MetaMask 和 Fluent（EVM）。');
+  console.log('在装有钱包的 Chrome 配置中依次打开两个完整的连接链接，分别选择 MetaMask 和 Fluent（EVM）。');
   for (const wallet of ['MetaMask', 'Fluent']) {
     console.log(`请使用 ${wallet} 完成本次连接。`);
     const command = spawn(binary, ['connect', '--no-open', '--chain-id', '71', '--chain-name', 'Conflux eSpace Testnet',

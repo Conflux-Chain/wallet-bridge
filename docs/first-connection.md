@@ -7,8 +7,8 @@ npm ci --prefix web
 npm --prefix web run try:connection
 ```
 
-1. 将终端给出的一次性浏览器授权链接在测试 Chrome 配置中打开。这个链接只在本机使用。使用独立的 Chrome 测试配置可保留原配置对其他本机服务的授权。
-2. 在同一配置打开第一个 `?connection=…` 链接。核对调用方「Wallet Bridge 验收」、用途与目标网络，选择 MetaMask，点击「读取账户和网络」。
+1. 将终端打印的第一个完整连接链接复制到装有钱包的 Chrome 配置中，保留末尾的 `#approval=…`。
+2. 核对调用方「Wallet Bridge 验收」、用途与目标网络，选择 MetaMask，点击「读取账户和网络」。
 3. 如需授权，点击「授权访问账户」。可以在钱包中拒绝一次，再在原页面重试。网络不同则点击「切换到 0x47」；钱包不支持自动切换时在钱包中手动切换并重新读取。
 4. 选择一个账户，核对钱包、地址和网络，再点击「同意连接」。页面应显示「已同意连接」，终端应输出相同的钱包名称、账户地址和 chainId。
 5. 在同一配置打开终端随后给出的第二个请求链接，选择 Fluent 的 EVM 账户，重复上述核对。每个请求有效五分钟。
@@ -17,13 +17,13 @@ npm --prefix web run try:connection
 
 ## 用 CLI 发起连接
 
-使用包含页面的本机程序。下例用 `wallet-bridge` 代表构建后的可执行文件。首次使用时运行 `wallet-bridge ui`，在装有钱包的浏览器配置中完成 Bridge 管理页授权。
+使用包含页面的本机程序。下例用 `wallet-bridge` 代表构建后的可执行文件。首次使用即可直接发起连接。
 
 ```sh
 wallet-bridge connect --chain-id 71 --client-name "Example CLI" --intent "核对本次使用的账户"
 ```
 
-命令会确保本地服务就绪，打印普通请求链接并请求打开默认浏览器。在页面核对并同意后，终端输出钱包、账户、chainId 和 Session ID。按 Ctrl+C 可结束本地等待（退出码 130），原链接在原五分钟期限内仍可使用。打开浏览器失败时可手动打开输出的链接，按原 ID 查询。
+命令会确保本地服务就绪，打印本次连接的完整审批链接并打开默认浏览器。钱包在其他配置时，可将完整链接复制过去。在页面核对并同意后，终端输出钱包、账户、chainId 和 Session ID。按 Ctrl+C 可结束本地等待（退出码 130），原链接在原五分钟期限内仍可使用。打开浏览器失败时，可手动打开命令输出的链接。
 
 上例的「目标网络」应显示 `Conflux eSpace Testnet · 0x47`。传入 `--chain-name` 时优先显示调用方给出的名称和 chainId。省略名称且网络未知时，页面只显示 chainId。
 
@@ -59,7 +59,7 @@ npm --prefix web run test:e2e:chrome -- connection-page.spec.ts
 
 ## 用 CLI 管理已有连接
 
-构建后使用 `dist/` 下的本机程序。以下用 `wallet-bridge` 代表该可执行文件。将 `<request-id>` 换成普通连接链接中 `?connection=` 后的 ID。若发起方使用了自定义数据目录，各命令附上相同的 `--data-dir <绝对路径>`。
+构建后使用 `dist/` 下的本机程序。以下用 `wallet-bridge` 代表该可执行文件。将 `<request-id>` 换成 CLI 打印的连接请求 ID。若发起方使用了自定义数据目录，各命令附上相同的 `--data-dir <绝对路径>`。
 
 ```text
 wallet-bridge connection get <request-id> --json

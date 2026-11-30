@@ -19,6 +19,10 @@ type sendStub struct {
 	loseResponse      bool
 }
 
+func (*sendStub) ApprovalLink(_ context.Context, kind, id, _ string) (string, error) {
+	return testApprovalURL(kind, id), nil
+}
+
 func (c *sendStub) CreateTransaction(_ context.Context, input api.TransactionCreateRequest) (api.TransactionResponse, error) {
 	c.attempts = append(c.attempts, input)
 	if c.loseResponse && len(c.attempts) == 1 {
@@ -34,7 +38,7 @@ func TestSendRetryAndOpenOnce(t *testing.T) {
 		ctx, stop := context.WithCancel(t.Context())
 		c := &sendStub{state: "pending", loseResponse: true}
 		var out, diag bytes.Buffer
-		url := api.Origin + "/?transaction=" + input.ID
+		url := testApprovalURL("transaction", input.ID)
 		opens := 0
 		open := func(target string) error {
 			opens++
@@ -79,6 +83,28 @@ func TestSendTerminalOutcome(t *testing.T) {
 		if state == "uncertain" && !strings.Contains(out.String(), " transaction get "+opts.input.ID+" --data-dir "+quoteShellArg(opts.dir)) {
 			t.Fatalf("missing follow-up command: %s", out.String())
 		}
+	}
+}
+
+type completedBeforeLink struct{ sendStub }
+
+func (*completedBeforeLink) ApprovalLink(context.Context, string, string, string) (string, error) {
+	return "", &client.Error{Code: "approval_unavailable"}
+}
+
+func (*completedBeforeLink) GetTransaction(_ context.Context, id string) (api.TransactionResponse, error) {
+	return api.TransactionResponse{ID: id, State: "sent"}, nil
+}
+
+func TestSendUsesOriginalOutcomeIfApprovalAlreadyEnded(t *testing.T) {
+	id := client.NewRequestID()
+	c := &completedBeforeLink{sendStub{state: "pending"}}
+	var out, diag bytes.Buffer
+	code := submitTransaction(t.Context(), c, sendOptions{input: api.TransactionCreateRequest{ID: id}, asJSON: true}, nil, &out, &diag)
+	var result sendResult
+	if code != 0 || len(c.attempts) != 1 || json.Unmarshal(out.Bytes(), &result) != nil ||
+		result.ID != id || result.State != "sent" || result.URL != "" || strings.Contains(diag.String(), "#approval=") {
+		t.Fatal("expected the original terminal receipt without opening a browser")
 	}
 }
 
