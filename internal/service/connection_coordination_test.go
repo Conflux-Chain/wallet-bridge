@@ -17,6 +17,8 @@ import (
 	"github.com/Conflux-Chain/wallet-bridge/internal/app"
 	"github.com/Conflux-Chain/wallet-bridge/internal/platform"
 	"github.com/Conflux-Chain/wallet-bridge/internal/store"
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 func seedCoordinationExecution(t *testing.T, s *store.Store, calling, expired, stale bool) (app.ConnectionRequest, app.ConnectionExecution) {
@@ -133,10 +135,11 @@ func TestConnectionCoordinationPeriodic(t *testing.T) {
 				deadline := time.Now().Add(5 * time.Second)
 				for {
 					got, err := observer.GetConnectionRequest(ctx, probe.ID)
-					if err != nil {
+					var busy *sqlite.Error
+					if err != nil && !(errors.As(err, &busy) && busy.Code() == sqlite3.SQLITE_BUSY) {
 						t.Fatal(err)
 					}
-					if got.State == app.ConnectionExpired {
+					if err == nil && got.State == app.ConnectionExpired {
 						break
 					}
 					select {

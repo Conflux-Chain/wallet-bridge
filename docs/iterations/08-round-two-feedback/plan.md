@@ -7,3 +7,15 @@
 第 8～13 项按原反馈分别讨论并提交 PR。[需求](spec.md) · [已确认方案](design.md)
 
 第 7 项首次实测已确认 Codex 内置浏览器显示转交引导。用户发现目标浏览器仍重复显示转交按钮。修正后，本地 Chrome 的 9 项单笔审批测试通过，覆盖跳转、直接打开完整链接、扩展迟到时按钮消失。用户确认此次修正以自动化测试验收，三平台 CI 通过后合并。
+
+### 11 月 30 日合并后 CI 复核
+
+上海时间，当天已合入 main 的 #105～115 共 11 个提交，4 个 Windows 作业失败，其余 7 个三平台通过。修复随 #116 交付。
+
+| 涉及提交 | 原始记录与处理 |
+| --- | --- |
+| [#108](https://github.com/Conflux-Chain/wallet-bridge/actions/runs/46346215657)、[#109](https://github.com/Conflux-Chain/wallet-bridge/actions/runs/46361375920) | 取消连接与查询 Session 的测试收到 HTTP 传输错误。日志只给出通用错误。真实 SQLite 测试夹具放宽单次请求时限，继续验证幂等与 Session 状态。 |
+| [#109](https://github.com/Conflux-Chain/wallet-bridge/actions/runs/46361375920)、[#112](https://github.com/Conflux-Chain/wallet-bridge/actions/runs/46370508567) | 周期维护正在提交时，测试观察连接读到 SQLite 忙。观察端在原期限内重读，仍检查提交结果和服务是否异常退出。 |
+| [#114](https://github.com/Conflux-Chain/wallet-bridge/actions/runs/46383236529) | 双 SQLite 连接的并发测试超过一秒锁等待。测试连接给并行写入更长的等待时间，仍要求所有调用返回正确的最终状态。 |
+
+#116 自身还暴露了两处问题。授权链接测试需等第二次导航清除片段后再检查失效提示。Windows 升级回退发布记录时遇到访问拒绝，原子替换现在会对短暂的文件占用作有界重试，并在最终失败时保留路径与错误。Windows 本地相关 Go 测试连续 10 次、授权链接用例 12 次、独立程序回退用例 5 次均通过。

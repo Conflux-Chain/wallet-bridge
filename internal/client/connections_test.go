@@ -22,6 +22,9 @@ import (
 func connectionClientFixture(t *testing.T, wrap func(http.Handler) http.Handler) (*Client, *app.ConnectionService, *store.Store) {
 	t.Helper()
 	c := newTestClient(t)
+	// These requests include real SQLite commits on the test runner's disk.
+	// Transport deadline behavior is exercised separately by the client tests.
+	c.operationTimeout = 10 * time.Second
 	if err := credentials.Ensure(c.dir); err != nil {
 		t.Fatal(err)
 	}

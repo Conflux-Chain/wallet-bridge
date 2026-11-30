@@ -314,12 +314,25 @@ func TestConnectionTransitionsRejectInvalidInputs(t *testing.T) {
 	}
 }
 
+// The service shares one database connection. These contention tests deliberately
+// use two and allow the other writer's full sequence of commits to finish.
+func competingStores(t *testing.T, dir string) []*Store {
+	t.Helper()
+	stores := []*Store{openTestStore(t, dir), openTestStore(t, dir)}
+	for _, s := range stores {
+		if _, err := s.db.Exec("PRAGMA busy_timeout=10000"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return stores
+}
+
 func TestConnectionTransitionsSerializeAcrossConnections(t *testing.T) {
 	ctx := context.Background()
 	for _, race := range []string{"identical completions", "conflicting completions", "cancellation", "expiry"} {
 		t.Run(race, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "data")
-			stores := []*Store{openTestStore(t, dir), openTestStore(t, dir)}
+			stores := competingStores(t, dir)
 			for iteration := range 4 {
 				request := createPendingConnection(t, stores[0], iteration)
 				completion := completionFixture(request)

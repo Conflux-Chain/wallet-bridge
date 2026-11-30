@@ -1,8 +1,10 @@
 package platform
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -20,7 +22,19 @@ func CommitRecord(from, to string) error {
 	if err != nil {
 		return err
 	}
-	return windows.MoveFileEx(source, dest, windows.MOVEFILE_REPLACE_EXISTING|windows.MOVEFILE_WRITE_THROUGH)
+	// A polling reader can briefly prevent replacement of the old record on
+	// Windows. Retry only the atomic move, keeping the old record intact.
+	deadline := time.Now().Add(time.Second)
+	for {
+		err = windows.MoveFileEx(source, dest, windows.MOVEFILE_REPLACE_EXISTING|windows.MOVEFILE_WRITE_THROUGH)
+		if err == nil {
+			return nil
+		}
+		if (!errors.Is(err, windows.ERROR_SHARING_VIOLATION) && !errors.Is(err, windows.ERROR_ACCESS_DENIED)) || time.Now().After(deadline) {
+			return &os.LinkError{Op: "replace record", Old: from, New: to, Err: err}
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 }
 
 func currentSID() (*windows.SID, error) {
