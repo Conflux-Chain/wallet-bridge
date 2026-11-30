@@ -7,7 +7,7 @@
         "description": "Local service access, browser authorization, client connection/Session and transaction lifecycle, browser execution coordination, wallet handoff and connection consent.",
         "title": "Wallet Bridge Local API",
         "contact": {},
-        "version": "1.21"
+        "version": "1.22"
     },
     "host": "127.0.0.1:18765",
     "basePath": "/api/v1",
@@ -3510,7 +3510,7 @@
                 },
                 "minor": {
                     "type": "integer",
-                    "example": 21
+                    "example": 22
                 }
             }
         },
@@ -3991,7 +3991,8 @@
                         "browser.approval-link.read",
                         "browser.approval-link.connections",
                         "browser.approval-link.transactions",
-                        "browser.approval-link.connection-page"
+                        "browser.approval-link.connection-page",
+                        "browser.approval-link.transaction-page"
                     ]
                 },
                 "challenge": {

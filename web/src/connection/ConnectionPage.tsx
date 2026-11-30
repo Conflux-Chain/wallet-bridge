@@ -1,7 +1,7 @@
 import { OpenInBrowser } from '../OpenInBrowser';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { connectionAPI, ConnectionError, newID, type Connection, type Execution } from '../api/connections';
-import type { ConnectionApproval, WalletOperation } from '../api/browser';
+import type { PageApproval, WalletOperation } from '../api/browser';
 import { WalletOperationNotice } from './WalletOperationNotice';
 import { WalletDiscovery, type DiscoveredWallet } from '../wallet/discovery';
 import { WalletPicker } from '../wallet/WalletPicker';
@@ -37,7 +37,7 @@ function errorMessage(error: unknown) {
 
 interface ConnectionPageProps {
   id: string;
-  approval?: ConnectionApproval;
+  approval?: PageApproval;
   operation?: WalletOperation;
   refreshStatus?: () => Promise<void>;
 }

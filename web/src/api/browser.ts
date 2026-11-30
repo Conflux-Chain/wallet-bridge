@@ -13,23 +13,27 @@ export interface BrowserStatus {
   browser: { id: string; issuedAt: string; expiresAt: string };
 }
 
-export interface ConnectionApproval {
+export interface PageApproval {
   proof: string;
   pageKey: string;
 }
 
 export type View =
   | { kind: 'authorized'; status: BrowserStatus }
-  | { kind: 'connection-approval'; id: string; approval: ConnectionApproval }
+  | { kind: 'scoped'; target: 'connection' | 'transaction'; id: string; approval: PageApproval }
   | { kind: 'invalid-approval' }
   | { kind: 'checking' | 'unauthorized' | 'logged-out' | 'link-error' | 'exchange-uncertain' | 'logout-uncertain' | 'unavailable' | 'cookie-error' | 'preview' };
 
-export function browserRequest(path: string, body?: object, proof?: string) {
+export function browserRequest(path: string, body?: object, access?: { proof: string; pageKey?: string }, keepalive = false) {
+  const headers = new Headers();
+  if (access) headers.set('X-Wallet-Bridge-Approval', access.proof);
+  if (access?.pageKey) headers.set('X-Wallet-Bridge-Page', access.pageKey);
+  if (body) headers.set('Content-Type', 'application/json');
   return fetch(`/api/v1/${path}`, {
     method: body === undefined ? 'GET' : 'POST',
-    credentials: proof ? 'omit' : 'same-origin', mode: 'same-origin', redirect: 'error', cache: 'no-store',
+    credentials: access ? 'omit' : 'same-origin', mode: 'same-origin', redirect: 'error', cache: 'no-store',
     signal: AbortSignal.timeout(5000),
-    ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json', ...(proof && { 'X-Wallet-Bridge-Approval': proof }) }, body: JSON.stringify(body) }),
+    headers, body: body && JSON.stringify(body), keepalive,
   });
 }
 
@@ -72,12 +76,13 @@ export async function initialize(): Promise<View> {
   const fragment = location.hash;
   if (location.origin === bridgeOrigin && fragment.startsWith('#approval')) {
     const params = new URLSearchParams(location.search);
-    const id = params.get('connection') ?? '';
+    const [target, id] = params.entries().next().value ?? [];
     const match = /^#approval=([0-9]+\.[0-9a-f]{64})$/.exec(fragment);
-    if (location.pathname !== '/' || params.size !== 1 || !/^[0-9a-f]{32}$/.test(id) || !match) return { kind: 'invalid-approval' };
+    if (location.pathname !== '/' || params.size !== 1 || (target !== 'connection' && target !== 'transaction') ||
+        !id || !/^[0-9a-f]{32}$/.test(id) || !match) return { kind: 'invalid-approval' };
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     const pageKey = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-    return { kind: 'connection-approval', id, approval: { proof: match[1], pageKey } };
+    return { kind: 'scoped', target, id, approval: { proof: match[1], pageKey } };
   }
   if (fragment) {
     try {

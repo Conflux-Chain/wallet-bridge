@@ -1,4 +1,4 @@
-import type { ConnectionApproval } from './browser';
+import type { PageApproval } from './browser';
 
 export interface Connection {
   id: string;
@@ -20,7 +20,7 @@ export class ConnectionError extends Error {
   constructor(readonly code: string) { super(code); }
 }
 
-export function connectionAPI(id: string, approval?: ConnectionApproval) {
+export function connectionAPI(id: string, approval?: PageApproval) {
   return async function call<T>(suffix = '', body?: object, keepalive = false): Promise<T> {
     const headers = new Headers();
     if (approval) {

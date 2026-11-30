@@ -6,7 +6,7 @@ definitions:
         example: 1
         type: integer
       minor:
-        example: 21
+        example: 22
         type: integer
     type: object
   api.ActiveWalletRequestResponse:
@@ -345,6 +345,7 @@ definitions:
         - browser.approval-link.connections
         - browser.approval-link.transactions
         - browser.approval-link.connection-page
+        - browser.approval-link.transaction-page
         items:
           type: string
         type: array
@@ -671,7 +672,7 @@ info:
     and transaction lifecycle, browser execution coordination, wallet handoff and
     connection consent.
   title: Wallet Bridge Local API
-  version: "1.21"
+  version: "1.22"
 paths:
   /browser/activity:
     get:
