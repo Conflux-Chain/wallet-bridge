@@ -1,3 +1,5 @@
+import type { ConnectionApproval } from './browser';
+
 export interface Connection {
   id: string;
   clientName: string;
@@ -18,15 +20,23 @@ export class ConnectionError extends Error {
   constructor(readonly code: string) { super(code); }
 }
 
-export async function connectionAPI<T>(id: string, suffix = '', body?: object): Promise<T> {
-  const response = await fetch('/api/v1/browser/connections/' + id + suffix, {
-    method: body ? 'POST' : 'GET', mode: 'same-origin', credentials: 'same-origin',
-    ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
-    redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(5000),
-  });
-  const result = await response.json();
-  if (!response.ok) throw new ConnectionError(result.code);
-  return result as T;
+export function connectionAPI(id: string, approval?: ConnectionApproval) {
+  return async function call<T>(suffix = '', body?: object, keepalive = false): Promise<T> {
+    const headers = new Headers();
+    if (approval) {
+      headers.set('X-Wallet-Bridge-Approval', approval.proof);
+      if (suffix) headers.set('X-Wallet-Bridge-Page', approval.pageKey);
+    }
+    if (body) headers.set('Content-Type', 'application/json');
+    const response = await fetch('/api/v1/browser/connections/' + id + suffix, {
+      method: body ? 'POST' : 'GET', mode: 'same-origin', credentials: approval ? 'omit' : 'same-origin',
+      headers, body: body && JSON.stringify(body), keepalive,
+      redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(5000),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new ConnectionError(result.code);
+    return result as T;
+  };
 }
 
 export function newID() { return crypto.randomUUID().replaceAll('-', ''); }

@@ -13,16 +13,23 @@ export interface BrowserStatus {
   browser: { id: string; issuedAt: string; expiresAt: string };
 }
 
+export interface ConnectionApproval {
+  proof: string;
+  pageKey: string;
+}
+
 export type View =
   | { kind: 'authorized'; status: BrowserStatus }
+  | { kind: 'connection-approval'; id: string; approval: ConnectionApproval }
+  | { kind: 'invalid-approval' }
   | { kind: 'checking' | 'unauthorized' | 'logged-out' | 'link-error' | 'exchange-uncertain' | 'logout-uncertain' | 'unavailable' | 'cookie-error' | 'preview' };
 
-export function browserRequest(path: string, body?: object) {
+export function browserRequest(path: string, body?: object, proof?: string) {
   return fetch(`/api/v1/${path}`, {
     method: body === undefined ? 'GET' : 'POST',
-    credentials: 'same-origin', mode: 'same-origin', redirect: 'error', cache: 'no-store',
+    credentials: proof ? 'omit' : 'same-origin', mode: 'same-origin', redirect: 'error', cache: 'no-store',
     signal: AbortSignal.timeout(5000),
-    ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json', ...(proof && { 'X-Wallet-Bridge-Approval': proof }) }, body: JSON.stringify(body) }),
   });
 }
 
@@ -60,10 +67,18 @@ export async function checkStatus(): Promise<View> {
   }
 }
 
-// Capture and erase the secret synchronously, before any request or React effect.
-// The entry point shares this one initialization promise across StrictMode mounts.
+// Scoped links stay copyable. Only a management ticket is consumed on entry.
 export async function initialize(): Promise<View> {
   const fragment = location.hash;
+  if (location.origin === bridgeOrigin && fragment.startsWith('#approval')) {
+    const params = new URLSearchParams(location.search);
+    const id = params.get('connection') ?? '';
+    const match = /^#approval=([0-9]+\.[0-9a-f]{64})$/.exec(fragment);
+    if (location.pathname !== '/' || params.size !== 1 || !/^[0-9a-f]{32}$/.test(id) || !match) return { kind: 'invalid-approval' };
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const pageKey = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+    return { kind: 'connection-approval', id, approval: { proof: match[1], pageKey } };
+  }
   if (fragment) {
     try {
       history.replaceState(history.state, '', location.pathname + location.search);

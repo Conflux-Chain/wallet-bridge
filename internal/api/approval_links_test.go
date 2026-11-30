@@ -115,5 +115,29 @@ func TestApprovalLinkDeadline(t *testing.T) {
 	_, signature, _ := strings.Cut(proof, ".")
 	path := browserConnectionPath(req.ID)
 	f.request(t, "GET", path, "", map[string]string{approvalHeader: proof}, 410)
+	f.request(t, "POST", "/api/v1/browser/open-request", jsonBody(t, target), map[string]string{approvalHeader: proof, "Origin": Origin}, 410)
 	f.request(t, "GET", path, "", map[string]string{approvalHeader: "9999999999999." + signature}, 401)
+}
+
+func TestOpenScopedApprovalLink(t *testing.T) {
+	f := newConnectionHTTPFixture(t, "")
+	first := f.create(t, connectionHTTPInput(1))
+	second := f.create(t, connectionHTTPInput(2))
+	target := OpenBrowserRequest{"connection", first.ID}
+	link, proof := issueTestLink(t, f, target)
+	var opened []string
+	f.handler.(*handler).config.OpenBrowser = func(url string) error {
+		opened = append(opened, url)
+		return nil
+	}
+	const path = "/api/v1/browser/open-request"
+	headers := map[string]string{"Origin": Origin, approvalHeader: proof}
+	f.request(t, "POST", path, jsonBody(t, target), headers, 204)
+	f.request(t, "POST", path, jsonBody(t, OpenBrowserRequest{"connection", second.ID}), headers, 401)
+	f.request(t, "POST", path, jsonBody(t, OpenBrowserRequest{"transaction", first.ID}), headers, 401)
+	f.request(t, "POST", "/api/v1/connections/"+first.ID+"/cancel", "", controlHeaders(), 200)
+	f.request(t, "POST", path, jsonBody(t, target), headers, 410)
+	if len(opened) != 1 || opened[0] != link.URL {
+		t.Fatal("expected just the original complete approval link to open")
+	}
 }

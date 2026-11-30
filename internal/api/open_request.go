@@ -20,19 +20,36 @@ func (target OpenBrowserRequest) pageURL() string {
 }
 
 // @Summary Open an approval link in the system default browser
-// @Description Accepts only a request kind and ID. The service constructs a fixed local URL. No management grant is needed or transferred. The destination page checks its own authorization.
+// @Description Opens a fixed local URL for this kind and ID. A supplied approval proof is forwarded only for the original pending request and deadline. Without a proof, opens the locator URL. No management grant or page key is transferred.
 // @Accept json
 // @Param Origin header string true "Exact local service origin"
+// @Param X-Wallet-Bridge-Approval header string false "Original single-request approval proof"
 // @Param request body OpenBrowserRequest true "Request from the current approval link"
 // @Success 204
-// @Failure 400,403,405,413,415,503 {object} ErrorResponse
+// @Failure 400,401,403,404,405,410,413,415,500,503 {object} ErrorResponse
 // @Router /browser/open-request [post]
 func (h *handler) openBrowserRequest(w http.ResponseWriter, r *http.Request) {
 	var request OpenBrowserRequest
 	if !decodeBody(w, r, &request, false) || !request.validate(w) {
 		return
 	}
-	if h.config.OpenBrowser == nil || h.config.OpenBrowser(request.pageURL()) != nil {
+	url := request.pageURL()
+	if proofs := r.Header.Values(approvalHeader); len(proofs) > 0 {
+		deadline, ok := h.verifyApproval(w, request, proofs)
+		if !ok {
+			return
+		}
+		expires, ok := h.pendingApprovalDeadline(w, r, request)
+		if !ok {
+			return
+		}
+		if !expires.Equal(deadline) {
+			failure(w, http.StatusGone, "approval_unavailable", "The approval deadline no longer matches this request")
+			return
+		}
+		url += "#approval=" + proofs[0]
+	}
+	if h.config.OpenBrowser == nil || h.config.OpenBrowser(url) != nil {
 		failure(w, http.StatusServiceUnavailable, "browser_open_failed", "Open the original approval link in your wallet browser")
 		return
 	}
