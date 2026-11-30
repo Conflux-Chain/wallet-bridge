@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { withMCP } from './mcp-stdio';
-import { authorize, cli, origin } from './bridge';
+import { cli, origin } from './bridge';
 import { account, newID } from './transaction-fixture';
 import { install } from './review-wallet-fixture';
 
@@ -18,25 +18,29 @@ test('MCP reconnects by the original ID and reads the browser consent result', a
   const requestId = newID();
   const input = { requestId, chainId: '71', intent: '验证连接' };
   await cli(['service', 'stop', '--json']);
+  let firstURL: string;
   await withMCP(options, async (_init, request) => {
-    // Discard the creation result as if the caller had lost its response.
-    await request('tools/call', { name: 'create_connection', arguments: input });
+    firstURL = (await request('tools/call', { name: 'create_connection', arguments: input })).structuredContent.url;
   });
+  await cli(['service', 'stop', '--json']);
   const original = JSON.parse(await cli(['connection', 'get', requestId, '--json']));
   expect(original).toMatchObject({ state: 'pending', clientName: options.clientInfo.title });
   const fallback = { name: options.clientInfo.title, version: '1' };
   await withMCP({ ...options, clientInfo: fallback }, async (_init, request) => {
     const call = (name: string, args: object) => request('tools/call', { name, arguments: args });
     const replay = await call('create_connection', input);
-    const url = origin + '/?connection=' + requestId;
+    const locator = origin + '/?connection=' + requestId;
+    const url = replay.structuredContent.url;
+    expect(url).toBe(firstURL);
+    expect(url.startsWith(locator + '#approval=')).toBe(true);
     expect(replay.structuredContent).toEqual({ ...original, kind: 'connection', url });
+    expect((await call('get_connection', {requestId})).structuredContent).toEqual(replay.structuredContent);
     expect(replay.content[0].text).toContain('](' + url + ')');
     expect(replay.content[0].text).toContain('在系统默认浏览器继续');
     const changed = await call('create_connection', { ...input, chainId: '1' });
     expect(changed.isError).toBe(true);
     expect(changed.content[0].text).toContain('connection_conflict');
-    await authorize(page);
-    await expect(page.getByRole('status')).toHaveText('浏览器已授权');
+    expect(await page.context().cookies()).toEqual([]);
     await install(page);
     await page.goto(url);
     await expect(page.getByText(options.clientInfo.title, {exact: true})).toBeVisible();
@@ -45,8 +49,10 @@ test('MCP reconnects by the original ID and reads the browser consent result', a
     await page.getByRole('combobox', {name: '本次连接账户'}).selectOption(account);
     await page.getByRole('button', {name: '同意连接'}).click();
     await expect(page.getByRole('heading', {name: '已同意连接'})).toBeVisible();
-    const approved = (await call('get_connection', {requestId})).structuredContent;
-    expect(approved).toMatchObject({ state: 'succeeded', id: requestId, chainId: '0x47', url, sessionId: expect.any(String) });
+    const outcome = await call('get_connection', {requestId});
+    expect(outcome.content[0].text).not.toContain('](');
+    const approved = outcome.structuredContent;
+    expect(approved).toMatchObject({ state: 'succeeded', id: requestId, chainId: '0x47', url: locator, sessionId: expect.any(String) });
     const session = { sessionId: approved.sessionId };
     const active = (await call('get_session', session)).structuredContent;
     expect(active).toMatchObject({ state: 'active', id: session.sessionId, connectionId: requestId, account, chainId: '0x47',
@@ -68,7 +74,7 @@ test('MCP cancels a pending connection after service restart and preserves the r
     expect(original.state).toBe('pending');
     await cli(['service', 'stop', '--json']);
     const canceled = (await call('cancel_connection', {requestId})).structuredContent;
-    expect(canceled).toEqual({ ...original, state: 'canceled', finishedAt: expect.any(String) });
+    expect(canceled).toEqual({ ...original, url: origin + '/?connection=' + requestId, state: 'canceled', finishedAt: expect.any(String) });
     expect((await call('cancel_connection', {requestId})).structuredContent).toEqual(canceled);
     expect((await call('get_connection', {requestId})).structuredContent).toEqual(canceled);
     const missing = await call('get_session', {sessionId: newID()});

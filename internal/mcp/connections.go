@@ -45,13 +45,13 @@ func (t walletTools) create(ctx context.Context, req *sdk.CallToolRequest, in cr
 	if err != nil {
 		return nil, connectionResult{}, err
 	}
-	if err := c.EnsureConnectionApproval(ctx); err != nil {
+	if err := c.EnsureApprovalPage(ctx, "connection"); err != nil {
 		return nil, connectionResult{}, err
 	}
 	r, err := c.CreateConnection(ctx, api.ConnectionCreateRequest{
 		ID: in.RequestID, ClientName: name, ChainID: in.ChainID, Intent: in.Intent, ChainName: in.ChainName,
 	})
-	return connectionReceipt(r, err)
+	return connectionReceipt(ctx, c, r, err)
 }
 
 func callerName(req *sdk.CallToolRequest) (string, error) {
@@ -71,7 +71,8 @@ func (t walletTools) get(ctx context.Context, _ *sdk.CallToolRequest, in request
 	if err != nil {
 		return nil, connectionResult{}, err
 	}
-	return connectionReceipt(c.GetConnection(ctx, in.RequestID))
+	r, err := c.GetConnection(ctx, in.RequestID)
+	return connectionReceipt(ctx, c, r, err)
 }
 
 func (t walletTools) cancel(ctx context.Context, _ *sdk.CallToolRequest, in requestLookup) (*sdk.CallToolResult, connectionResult, error) {
@@ -82,9 +83,9 @@ func (t walletTools) cancel(ctx context.Context, _ *sdk.CallToolRequest, in requ
 	r, err := c.CancelConnection(ctx, in.RequestID)
 	var failure *client.Error
 	if errors.As(err, &failure) && failure.Code == "connection_conflict" {
-		return connectionReceipt(c.GetConnection(ctx, in.RequestID))
+		r, err = c.GetConnection(ctx, in.RequestID)
 	}
-	return connectionReceipt(r, err)
+	return connectionReceipt(ctx, c, r, err)
 }
 
 func (t walletTools) readyClient(ctx context.Context) (*client.Client, error) {
@@ -96,14 +97,26 @@ func (t walletTools) readyClient(ctx context.Context) (*client.Client, error) {
 	return c, err
 }
 
-func connectionReceipt(r api.ConnectionResponse, err error) (*sdk.CallToolResult, connectionResult, error) {
+func connectionReceipt(ctx context.Context, c *client.Client, r api.ConnectionResponse, err error) (*sdk.CallToolResult, connectionResult, error) {
+	var approvalURL string
+	if err == nil && r.State == "pending" {
+		approvalURL, err = c.ApprovalLink(ctx, "connection", r.ID, r.ExpiresAt)
+		var failure *client.Error
+		if errors.As(err, &failure) && failure.Code == "approval_unavailable" {
+			r, err = c.GetConnection(ctx, r.ID)
+			if err == nil && r.State == "pending" {
+				err = failure
+			}
+		}
+	}
 	if err != nil {
 		return nil, connectionResult{}, err
 	}
 	url := api.Origin + "/?connection=" + r.ID
-	text := fmt.Sprintf("Connection %s (%s), chain %s. [Open the connection request](%s)", r.ID, r.State, r.ChainID, url)
-	if r.State == "pending" {
-		text += "\nApproval expires at " + r.ExpiresAt + "\n" + walletBrowserHint
+	text := fmt.Sprintf("Connection %s (%s), chain %s.", r.ID, r.State, r.ChainID)
+	if approvalURL != "" {
+		url = approvalURL
+		text += approvalPrompt("connection", url, r.ExpiresAt)
 	}
 	if r.SessionID != "" {
 		text += "\nSession ID: " + r.SessionID

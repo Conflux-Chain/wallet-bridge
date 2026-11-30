@@ -201,7 +201,7 @@ func (c *Client) request(ctx context.Context, method, path string, options reque
 			return nil, empty, upgradeStopError(err)
 		case browserCapability:
 			return nil, empty, browserResponseError(err)
-		case connectionCapability, transactionCapability, approvalCapability:
+		case connectionCapability, transactionCapability, connectionPageCapability, transactionPageCapability:
 			return nil, empty, lifecycleResponseError(err, options.capability)
 		}
 		return nil, empty, &Error{"request_failed", "The verified service returned an unexpected response", err}
