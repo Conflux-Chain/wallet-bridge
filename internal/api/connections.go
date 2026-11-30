@@ -5,6 +5,7 @@ import (
 	"math/big"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/Conflux-Chain/wallet-bridge/internal/app"
 )
@@ -106,12 +107,18 @@ func (h *handler) getConnection(w http.ResponseWriter, r *http.Request) {
 	if !connectionReadInput(w, r) {
 		return
 	}
-	result, err := h.config.Connections.Get(r.Context(), r.PathValue("id"))
+	h.readConnection(w, r, r.PathValue("id"), time.Time{})
+}
+
+func (h *handler) readConnection(w http.ResponseWriter, r *http.Request, id string, deadline time.Time) {
+	result, err := h.config.Connections.Get(r.Context(), id)
 	if err != nil {
 		connectionFailure(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, connectionResponse(result))
+	if deadline.IsZero() || approvalAvailable(w, result.State == app.ConnectionPending && result.ExpiresAt.Equal(deadline), deadline) {
+		writeJSON(w, http.StatusOK, connectionResponse(result))
+	}
 }
 
 // cancelConnection does not claim that an outstanding wallet popup ended.

@@ -7,6 +7,18 @@ type OpenBrowserRequest struct {
 	ID   string `json:"id" minLength:"32" maxLength:"32"`
 }
 
+func (target OpenBrowserRequest) validate(w http.ResponseWriter) bool {
+	if (target.Kind != "connection" && target.Kind != "transaction") || !validResourceID(target.ID) {
+		failure(w, http.StatusBadRequest, "bad_request", "Expected a connection or transaction and its original request ID")
+		return false
+	}
+	return true
+}
+
+func (target OpenBrowserRequest) pageURL() string {
+	return Origin + "/?" + target.Kind + "=" + target.ID
+}
+
 // @Summary Open an approval link in the system default browser
 // @Description Accepts only a request kind and ID. The service constructs a fixed local URL. No management grant is needed or transferred. The destination page checks its own authorization.
 // @Accept json
@@ -17,15 +29,10 @@ type OpenBrowserRequest struct {
 // @Router /browser/open-request [post]
 func (h *handler) openBrowserRequest(w http.ResponseWriter, r *http.Request) {
 	var request OpenBrowserRequest
-	if !decodeBody(w, r, &request, false) {
+	if !decodeBody(w, r, &request, false) || !request.validate(w) {
 		return
 	}
-	if (request.Kind != "connection" && request.Kind != "transaction") || !validResourceID(request.ID) {
-		failure(w, http.StatusBadRequest, "bad_request", "Expected a connection or transaction and its original request ID")
-		return
-	}
-	target := Origin + "/?" + request.Kind + "=" + request.ID
-	if h.config.OpenBrowser == nil || h.config.OpenBrowser(target) != nil {
+	if h.config.OpenBrowser == nil || h.config.OpenBrowser(request.pageURL()) != nil {
 		failure(w, http.StatusServiceUnavailable, "browser_open_failed", "Open the original approval link in your wallet browser")
 		return
 	}

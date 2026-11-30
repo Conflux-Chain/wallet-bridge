@@ -10,8 +10,9 @@
 | 7-4a | 在 Windows Git Bash 中找到 Codex CLI（反馈 3） | Windows Git Bash 验证 PATH、桌面版 CLI 和独立配置中的 MCP 注册、查询、移除 | 已合并 [#102](https://github.com/Conflux-Chain/wallet-bridge/pull/102) |
 | 7-4b | 用 Git Bash 运行 Windows 候选程序（反馈 4） | Git Bash 核对原候选和清单摘要、版本、独立目录安装、MCP 配置与清理 | 已合并 [#103](https://github.com/Conflux-Chain/wallet-bridge/pull/103) |
 | 7-5 | Codex 审批链接（反馈 6） | 用户在 Codex 验证链接旁的提醒、跳转至系统默认浏览器及原连接请求 ID。Windows 和两种 macOS 的 CI 通过 | 已合并 [#104](https://github.com/Conflux-Chain/wallet-bridge/pull/104) |
-| 7-6a | 首次使用与授权到期的产品要求（反馈 6） | 核对全局需求、当轮设计和验收场景 | 需求已确认，文档待评审 |
-| 7-6b | 单笔请求的浏览器访问 | 验证可信入口发起的访问仅适用于原请求，以及到期、重试与旧链接行为 | 待细化设计 |
+| 7-6a | 首次使用与授权到期的产品要求（反馈 6） | 核对全局需求、当轮设计和验收场景 | 已合并 [#105](https://github.com/Conflux-Chain/wallet-bridge/pull/105) |
+| 7-6b-1 | 服务签发单笔链接，允许读取对应的待审批请求 | Windows 的 HTTP 与 SQLite 回归覆盖两份无 cookie 客户端、同 ID 跨类别隔离、到期、取消、钱包交接及重启 | 待评审 |
+| 7-6b-2 | 单笔链接下的执行身份与审批 | 分步接入连接及交易，验证两页并发、钱包占用、中断恢复和迟到结果 | 待开发 |
 | 7-6c | CLI 与 Codex 的连接、交易审阅入口 | 分步接入两个客户端。新配置与授权到期后，直接打开、从内置浏览器继续均保留原 ID | 待开发 |
 | 7-6d | CLI 与 Codex 查看历史 | 核对空列表、已有记录和分页，无需运行授权命令或连接钱包 | 待开发 |
 | 7-7 | 下一轮本地候选与体验指南 | 记录源码和产物摘要，按原编号收集用户复测结果，回访反馈 2 | 待开发 |

@@ -44,7 +44,7 @@ type handler struct {
 }
 
 func ServiceCapabilities() []string {
-	return []string{"service.status", "service.stop", "browser.authorization", "service.auth.shared", "connections.lifecycle", "browser.connections.coordination", "browser.connections.decisions", "browser.wallet-operation", "transactions.lifecycle", "browser.transactions.read", "browser.transactions.coordination", "browser.transactions.decisions", "browser.pending-requests", "browser.activity", "browser.activity.remove", "service.upgrade-stop", "service.upgrade-verify", "browser.open-request"}
+	return []string{"service.status", "service.stop", "browser.authorization", "service.auth.shared", "connections.lifecycle", "browser.connections.coordination", "browser.connections.decisions", "browser.wallet-operation", "transactions.lifecycle", "browser.transactions.read", "browser.transactions.coordination", "browser.transactions.decisions", "browser.pending-requests", "browser.activity", "browser.activity.remove", "service.upgrade-stop", "service.upgrade-verify", "browser.open-request", "browser.approval-link.read"}
 }
 
 func New(config Config) (http.Handler, error) {
@@ -54,7 +54,7 @@ func New(config Config) (http.Handler, error) {
 		return nil, errors.New("invalid local API configuration")
 	}
 	return &handler{config: config, key: key, info: InfoResponse{
-		Name: "wallet-bridge", Version: config.Version, APIVersion: APIVersion{Major: 1, Minor: 17},
+		Name: "wallet-bridge", Version: config.Version, APIVersion: APIVersion{Major: 1, Minor: 18},
 		Capabilities: ServiceCapabilities(), Ready: config.VerifyingUpgrade == "", VerifyingUpgrade: config.VerifyingUpgrade,
 	}}, nil
 }
@@ -94,6 +94,10 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/api/v1/control/stop-for-upgrade":
 		if method(w, r, http.MethodPost) && h.authorize(w, r) {
 			h.stopForUpgrade(w, r)
+		}
+	case "/api/v1/control/approval-links":
+		if method(w, r, http.MethodPost) && h.authorize(w, r) {
+			h.issueApprovalLink(w, r)
 		}
 	case "/api/v1/control/browser-grants":
 		if r.Method != http.MethodGet && r.Method != http.MethodPost {
