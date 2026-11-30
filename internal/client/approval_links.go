@@ -13,7 +13,11 @@ import (
 	"github.com/Conflux-Chain/wallet-bridge/internal/api"
 )
 
-const approvalCapability = "browser.approval-link.read"
+const (
+	approvalCapability        = "browser.approval-link.read"
+	connectionPageCapability  = "browser.approval-link.connection-page"
+	transactionPageCapability = "browser.approval-link.transaction-page"
+)
 
 func (c *Client) EnsureApprovalPage(ctx context.Context, kind string) error {
 	status, err := c.Ensure(ctx)
@@ -36,8 +40,12 @@ func (c *Client) ApprovalLink(ctx context.Context, kind, id, expiresAt string) (
 	if err != nil {
 		return "", err
 	}
+	pageCapability := connectionPageCapability
+	if kind == "transaction" {
+		pageCapability = transactionPageCapability
+	}
 	request := func() ([]byte, error) {
-		return c.lifecycleRequest(ctx, approvalCapability, id, http.MethodPost, "/api/v1/control/approval-links", body)
+		return c.lifecycleRequest(ctx, pageCapability, id, http.MethodPost, "/api/v1/control/approval-links", body)
 	}
 	data, err := request()
 	var failure *Error

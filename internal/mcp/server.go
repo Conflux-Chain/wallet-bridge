@@ -2,6 +2,7 @@ package mcp
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/Conflux-Chain/wallet-bridge/internal/api"
 	"github.com/Conflux-Chain/wallet-bridge/internal/buildinfo"
@@ -11,9 +12,13 @@ import (
 
 const walletBrowserHint = "Open this link in the browser with your wallet extension. In an in-app browser, select 在系统默认浏览器继续 to open the same request in your system default browser. If the button is unavailable, copy the original URL into the wallet browser."
 
+func approvalPrompt(kind, url, expiresAt string) string {
+	return fmt.Sprintf("\n[Open the %s request](%s)\nApproval expires at %s\n%s", kind, url, expiresAt, walletBrowserHint)
+}
+
 func Run(ctx context.Context, info buildinfo.Info, dataDir string) error {
 	server := sdk.NewServer(&sdk.Implementation{Name: "wallet-bridge", Version: info.Version}, &sdk.ServerOptions{
-		Instructions: "When showing a pending approval link, tell the user in their language to open it in the browser with their wallet extension. If their chat app opens the link internally, point them to the page button 在系统默认浏览器继续 (continue in the system default browser). Keep the original request ID and URL.",
+		Instructions: "For a pending request, show the exact returned URL as a clickable link and a copyable address, including its #approval fragment. Tell the user in their language to open it in the browser with their wallet extension. If their chat app opens the link internally, point them to 在系统默认浏览器继续 (continue in the system default browser). To resume, look up the original request ID.",
 		Capabilities: &sdk.ServerCapabilities{Tools: &sdk.ToolCapabilities{}},
 	})
 	tools := walletTools{dataDir: dataDir, uiEmbedded: info.UIEmbedded}

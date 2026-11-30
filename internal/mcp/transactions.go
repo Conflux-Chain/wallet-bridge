@@ -36,12 +36,13 @@ func (t walletTools) createTransaction(ctx context.Context, req *sdk.CallToolReq
 	if err != nil {
 		return nil, transactionResult{}, err
 	}
-	if err := c.EnsureTransactionApproval(ctx); err != nil {
+	if err := c.EnsureApprovalPage(ctx, "transaction"); err != nil {
 		return nil, transactionResult{}, err
 	}
-	return transactionReceipt(c.CreateTransaction(ctx, api.TransactionCreateRequest{
+	r, err := c.CreateTransaction(ctx, api.TransactionCreateRequest{
 		ID: in.RequestID, SessionID: in.SessionID, ClientName: name, Intent: in.Intent, Transaction: in.Transaction,
-	}))
+	})
+	return transactionReceipt(ctx, c, r, err)
 }
 
 func (t walletTools) getTransaction(ctx context.Context, _ *sdk.CallToolRequest, in requestLookup) (*sdk.CallToolResult, transactionResult, error) {
@@ -49,7 +50,8 @@ func (t walletTools) getTransaction(ctx context.Context, _ *sdk.CallToolRequest,
 	if err != nil {
 		return nil, transactionResult{}, err
 	}
-	return transactionReceipt(c.GetTransaction(ctx, in.RequestID))
+	r, err := c.GetTransaction(ctx, in.RequestID)
+	return transactionReceipt(ctx, c, r, err)
 }
 
 func (t walletTools) cancelTransaction(ctx context.Context, _ *sdk.CallToolRequest, in requestLookup) (*sdk.CallToolResult, transactionResult, error) {
@@ -57,18 +59,32 @@ func (t walletTools) cancelTransaction(ctx context.Context, _ *sdk.CallToolReque
 	if err != nil {
 		return nil, transactionResult{}, err
 	}
-	return transactionReceipt(c.CancelTransaction(ctx, in.RequestID))
+	r, err := c.CancelTransaction(ctx, in.RequestID)
+	return transactionReceipt(ctx, c, r, err)
 }
 
-func transactionReceipt(r api.TransactionResponse, err error) (*sdk.CallToolResult, transactionResult, error) {
+func transactionReceipt(ctx context.Context, c *client.Client, r api.TransactionResponse, err error) (*sdk.CallToolResult, transactionResult, error) {
+	var approvalURL string
+	if err == nil && r.State == "pending" {
+		approvalURL, err = c.ApprovalLink(ctx, "transaction", r.ID, r.ExpiresAt)
+		var failure *client.Error
+		if errors.As(err, &failure) && failure.Code == "approval_unavailable" {
+			r, err = c.GetTransaction(ctx, r.ID)
+			if err == nil && r.State == "pending" {
+				err = failure
+			}
+		}
+	}
 	if err != nil {
 		return nil, transactionResult{}, err
 	}
 	url := api.Origin + "/?transaction=" + r.ID
-	text := fmt.Sprintf("Transaction %s (%s), chain %s. [Open the transaction request](%s)", r.ID, r.State, r.Transaction.ChainID, url)
+	text := fmt.Sprintf("Transaction %s (%s), chain %s.", r.ID, r.State, r.Transaction.ChainID)
+	if approvalURL != "" {
+		url = approvalURL
+		text += approvalPrompt("transaction", url, r.ExpiresAt)
+	}
 	switch r.State {
-	case "pending":
-		text += "\nApproval expires at " + r.ExpiresAt + "\n" + walletBrowserHint
 	case "awaiting_wallet":
 		text += "\nThe wallet is processing the send. Wait for its response and check this request again."
 	case "uncertain":

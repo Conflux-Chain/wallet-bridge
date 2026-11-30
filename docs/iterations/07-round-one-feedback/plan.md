@@ -16,8 +16,8 @@
 | 7-6b-3 | 单笔交易的执行身份与审批 | 并发发送、迟到哈希与数据迁移，三平台 CI 通过 | 已合并 [#108](https://github.com/Conflux-Chain/wallet-bridge/pull/108) |
 | 7-6c-1 | 浏览器通过单笔链接审批连接 | 21 项连接与授权回归、用户真实钱包体验及三平台 CI 通过 | 已合并 [#109](https://github.com/Conflux-Chain/wallet-bridge/pull/109) |
 | 7-6c-2 | 浏览器通过单笔链接审阅交易 | Windows Chrome 24 项回归、用户真实钱包拒绝验收及三平台 CI 通过 | 已合并 [#110](https://github.com/Conflux-Chain/wallet-bridge/pull/110) |
-| 7-6c-3 | CLI 提供单笔审批链接 | Windows 打包程序与 Chrome 的 64 项回归通过，全新配置使用 CLI 链接完成连接和模拟发送。链接重试、错误地址、签发期间结束及浏览器打开失败的专项用例重复 10 次通过 | 待评审 |
-| 7-6c-4 | MCP 向 Codex 提供单笔审批链接 | 新配置或授权到期后处理原请求，按同一 ID 查回结果 | 待开发 |
+| 7-6c-3 | CLI 提供单笔审批链接 | Windows 打包程序与 Chrome 的 64 项回归、三平台 CI 通过。全新配置完成连接和模拟发送，链接重试、错误地址、签发期间结束及浏览器打开失败的专项用例重复 10 次通过 | 已合并 [#111](https://github.com/Conflux-Chain/wallet-bridge/pull/111) |
+| 7-6c-4 | MCP 向 Codex 提供单笔审批链接 | Windows 打包程序与 Chrome 的 64 项回归通过。STDIO 客户端和服务重启后取回同一链接与期限，无管理 cookie 的浏览器完成连接和交易审阅，按原 ID 查回模拟钱包的迟到哈希 | 待评审、待用户在 Codex 验收 |
 | 7-6d | CLI 与 Codex 查看历史 | 核对空列表、已有记录和分页，无需运行授权命令或连接钱包 | 待开发 |
 | 7-7 | 下一轮本地候选与体验指南 | 记录源码和产物摘要，按原编号收集用户复测结果，回访反馈 2 | 待开发 |
 
