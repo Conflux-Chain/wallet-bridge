@@ -135,7 +135,8 @@ try {
   const busy = await runCLI(upgradeStop, 1);
   assert.equal(busy.code, 'wallet_busy');
   assert.deepEqual(busy.activeWalletRequest, { kind: 'connection', id: connection.id, phase: 'interrupted_calling' });
-  assert.ok(busy.message.includes(connection.url));
+  assert.ok(busy.message.includes('http://127.0.0.1:18765/?connection=' + connection.id));
+  assert.ok(!busy.message.includes('#approval='));
   assert.equal((await browserHTTP(execution + 'return', { cookie, body: { id, callId } })).status, 200);
   assert.equal((await run('status')).state, 'running');
   assert.equal((await runCLI(upgradeStop)).state, 'stopped');

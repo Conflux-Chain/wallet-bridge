@@ -31,7 +31,8 @@ test('two clients recover across restart, release the wallet, and receive only t
 
   const waiting = await context.newPage();
   await install(waiting);
-  await waiting.goto(b.url);
+  // Management access lets this tab find the other request occupying the wallet.
+  await waiting.goto('/?transaction=' + b.id);
   const notice = waiting.getByRole('region', { name: '钱包占用情况' });
   const occupying = notice.getByRole('link');
   await expect(occupying).toHaveAttribute('href', '/?transaction=' + a.id);

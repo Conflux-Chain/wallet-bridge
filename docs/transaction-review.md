@@ -7,21 +7,21 @@ npm ci --prefix web
 npm --prefix web run try:transaction
 ```
 
-1. 在 Chrome 无痕窗口中打开终端打印的一次性链接。授权完成后，地址栏保留 `/?transaction=<请求 ID>`，可刷新或在同一无痕窗口的新标签页重新打开。
+1. 在 Chrome 无痕窗口打开终端打印的完整交易链接，保留末尾的 `#approval=…`。待审批期间可刷新，也可复制到同机其他浏览器配置中。
 2. 核对来源「示例 CLI」、调用方意图、目标网络 Conflux eSpace Testnet 和固定钱包「测试钱包」。原生币金额应为 **1.250000000000000001 CFX**，下方精确值为 **1250000000000000001 最小单位**。
 3. 复制发送地址和目标地址，展开「原始 data」并复制，预期为 `0x00` 后接 128 个 `f0` 字节。Gas 上限为 75000，最高费率为 40、最高优先费为 0，费率单位均为最小单位 / gas。
-4. 在五分钟内点击「拒绝这笔交易」。页面显示「用户已拒绝」，刷新仍可查看该结果。如需单独体验到期，重新运行示例并等待五分钟。
+4. 在五分钟内点击「拒绝这笔交易」。当前页显示「用户已拒绝」。重新打开时，页面提示回到发起方按原请求查询。如需单独体验到期，重新运行示例并等待五分钟。
 5. 结束体验时回到终端按 **Enter**，看到「测试服务已停止，临时数据已清理」后关闭无痕窗口。
 
 ## 用 CLI 发起交易
 
-运行上面的 `try:transaction` 会通过 `transaction send --no-open --no-wait --json` 创建一笔示例。要验证默认等待行为，在终端保留示例服务，先完成无痕窗口授权。另开终端进入仓库根目录，把下例中的 Session ID 和临时目录换成示例终端打印的值，在五分钟内执行。Windows PowerShell 使用以下命令。macOS Intel 或 Apple Silicon 将程序路径换成 `./dist/wallet-bridge-darwin-amd64` 或 `./dist/wallet-bridge-darwin-arm64`。
+运行上面的 `try:transaction` 会通过 `transaction send --no-open --no-wait --json` 创建一笔示例。要验证默认等待行为，保留示例服务，另开终端进入仓库根目录，把下例中的 Session ID 和临时目录换成示例终端打印的值，在五分钟内执行。Windows PowerShell 使用以下命令。macOS Intel 或 Apple Silicon 将程序路径换成 `./dist/wallet-bridge-darwin-amd64` 或 `./dist/wallet-bridge-darwin-arm64`。
 
 ```powershell
 ./dist/wallet-bridge-windows-amd64.exe transaction send --session-id "<Session ID>" --chain-id 71 --from 0xabababababababababababababababababababab --to 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd --value 13 --client-name "Example CLI" --intent "核对 13 个最小单位" --data-dir "<临时数据目录>" --no-open --json
 ```
 
-把新命令打印的 `url` 放入刚授权的无痕窗口，核对来源、意图和金额，点击「拒绝这笔交易」。终端应输出同一请求 ID、`state: rejected` 并退出 1。加上 `--no-wait` 可立即取得 ID 和链接，退出 0。省略 `--no-open` 时默认打开浏览器。体验结束回到示例终端按 Enter 清理。
+把新命令打印的完整 `url` 放入无痕窗口，核对来源、意图和金额，点击「拒绝这笔交易」。终端应输出同一请求 ID、`state: rejected` 并退出 1。加上 `--no-wait` 可立即取得 ID 和链接，退出 0。省略 `--no-open` 时默认打开浏览器。体验结束回到示例终端按 Enter 清理。
 
 金额和费用接受十进制或 `0x` 十六进制最小单位。合约调用用 `--data` 传完整字节，gas 上限用 `--gas`。费用可由钱包估算，或传 `--gas-price`，或成对传 `--max-fee-per-gas` 和 `--max-priority-fee-per-gas`。
 
@@ -71,7 +71,7 @@ npm --prefix web run try:transaction -- --wallet
 3. 在第二个标签页打开同一交易链接，在钱包内换到另一网络。在第一个标签页点击「切换到 Conflux eSpace Testnet」。若在钱包弹窗中拒绝，原交易仍可重试。允许切链后，页面应显示「网络匹配」，第二个标签页提示在原页操作。
 4. 关闭第一个标签页，在第二个标签页点击「继续审阅」。若钱包未向站点提供账户，可点击「授权访问账户」。如钱包已授权其他账户，请在钱包中切换或授权固定发送地址。
 5. 在五分钟内核对实际交易和费用，点击「在钱包中确认并发送」。只体验流程时，在钱包弹窗内拒绝，预期原交易显示「用户已拒绝」。若选择在钱包内最终确认，钱包会广播测试网交易，账户需有测试 CFX 支付 gas。钱包返回后，原页显示「已发送」和可复制的 hash，可用该 hash 查询测试网回执。
-6. 等待钱包时保留原标签页。若浏览器授权失效，在同一配置的新标签页重新授权，再回到原页点击「重新检查」。已返回的结果可从原标签页补交。结束后回到终端按 Enter 停止并清理临时服务，每次体验重新创建示例。
+6. 等待钱包时保留原标签页。钱包已返回而本机服务暂不可用时，服务恢复后可从原标签页补交结果。体验结束回到终端按 Enter 查看原请求结果并清理临时服务。
 
 ### 验证测试网回执
 

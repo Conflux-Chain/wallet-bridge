@@ -19,7 +19,9 @@ test('an open review and old clients recover one late wallet hash across an upgr
     transaction: initial.transaction };
 
   await install(page);
-  await page.goto(receipt.url);
+  // The management page observes service version changes and can release an interrupted send.
+  const managementURL = '/?transaction=' + receipt.id;
+  await page.goto(managementURL);
   await withMCP({
     binary: process.env.WALLET_BRIDGE_TEST_EXECUTABLE!, args: ['--data-dir', process.env.WALLET_BRIDGE_TEST_DATA!],
     clientInfo: { name: 'upgrade-test', version: '1' },
@@ -36,7 +38,7 @@ test('an open review and old clients recover one late wallet hash across an upgr
     await cli(['service', 'stop', '--json']);
     expect(await mcpGet()).toMatchObject({ ...identity, state: 'uncertain' });
     const recovery = await context.newPage();
-    await recovery.goto(receipt.url);
+    await recovery.goto(managementURL);
     const release = recovery.getByRole('button', { name: '已处理钱包弹窗，解除占用' });
     await release.click();
     await expect(release).toHaveCount(0);

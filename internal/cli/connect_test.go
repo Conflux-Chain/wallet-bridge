@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -15,6 +16,14 @@ import (
 type retryConnectClient struct {
 	connectionClient
 	attempts []api.ConnectionCreateRequest
+}
+
+func (*retryConnectClient) ApprovalLink(_ context.Context, kind, id, _ string) (string, error) {
+	return testApprovalURL(kind, id), nil
+}
+
+func testApprovalURL(kind, id string) string {
+	return api.Origin + "/?" + kind + "=" + id + "#approval=1234567890000." + strings.Repeat("ab", 32)
 }
 
 func (c *retryConnectClient) CreateConnection(_ context.Context, input api.ConnectionCreateRequest) (api.ConnectionResponse, error) {
@@ -34,7 +43,7 @@ func TestConnectRetryAndOpenOnce(t *testing.T) {
 		opens := 0
 		open := func(url string) error {
 			opens++
-			if url != api.Origin+"/?connection="+input.ID {
+			if url != testApprovalURL("connection", input.ID) {
 				t.Fatal("unexpected browser target")
 			}
 			if interrupt {
@@ -56,10 +65,22 @@ func TestConnectRetryAndOpenOnce(t *testing.T) {
 			}
 		} else {
 			var receipt connectResult
-			if code != 0 || diag.Len() != 0 || json.Unmarshal(out.Bytes(), &receipt) != nil || receipt.ID != input.ID || receipt.Session != nil {
+			if code != 0 || diag.Len() != 0 || json.Unmarshal(out.Bytes(), &receipt) != nil || receipt.ID != input.ID || receipt.Session != nil || receipt.URL != testApprovalURL("connection", input.ID) {
 				t.Fatal("invalid asynchronous receipt")
 			}
 		}
+	}
+}
+
+func TestConnectOpenFailureReturnsCompleteLink(t *testing.T) {
+	input := api.ConnectionCreateRequest{ID: client.NewRequestID(), ClientName: "CLI", ChainID: "0x47"}
+	var out, diag bytes.Buffer
+	code := submitConnect(t.Context(), new(retryConnectClient), connectOptions{input: input, noWait: true, asJSON: true},
+		func(string) error { return errors.New("no default browser") }, &out, &diag)
+	var failure struct{ Code, ID, URL string }
+	if code != 1 || out.Len() != 0 || json.Unmarshal(diag.Bytes(), &failure) != nil || failure.Code != "browser_open_failed" ||
+		failure.ID != input.ID || failure.URL != testApprovalURL("connection", input.ID) {
+		t.Fatal("missing original approval URL after browser launch failure")
 	}
 }
 

@@ -139,6 +139,7 @@ func lifecycleResponseError(err error, capability string) error {
 			message string
 		}
 		mapped := map[string]mappedError{
+			"approval_unavailable":   {410, "The request is no longer pending approval"},
 			"unauthenticated":        {401, "The local service credential was rejected"},
 			"invalid_host":           {403, "The service rejected the request host"},
 			"invalid_origin":         {403, "The service rejected the request origin"},
