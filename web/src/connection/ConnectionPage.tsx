@@ -1,7 +1,7 @@
 import { OpenInBrowser } from '../OpenInBrowser';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { connectionAPI, ConnectionError, newID, type Connection, type Execution } from '../api/connections';
-import type { WalletOperation } from '../api/browser';
+import type { ConnectionApproval, WalletOperation } from '../api/browser';
 import { WalletOperationNotice } from './WalletOperationNotice';
 import { WalletDiscovery, type DiscoveredWallet } from '../wallet/discovery';
 import { WalletPicker } from '../wallet/WalletPicker';
@@ -23,6 +23,9 @@ function errorMessage(error: unknown) {
       connection_conflict: '请求状态已改变，请核对最新结果。',
       connection_not_found: '找不到这个连接请求，请核对原链接。',
       unauthenticated: '浏览器授权已失效，请重新授权后打开原链接。',
+      wallet_busy: '钱包正在处理另一项请求，请在该操作结束后重试。',
+      approval_unavailable: '本次连接已结束或已到期。请回到发起方查看结果。',
+      invalid_approval_link: '审批链接无效，请从发起方重新复制完整链接。',
     };
     return messages[error.code] ?? '服务未能完成操作，请重新检查请求。';
   }
@@ -34,11 +37,13 @@ function errorMessage(error: unknown) {
 
 interface ConnectionPageProps {
   id: string;
+  approval?: ConnectionApproval;
   operation?: WalletOperation;
-  refreshStatus: () => Promise<void>;
+  refreshStatus?: () => Promise<void>;
 }
 
-export function ConnectionPage({ id, operation, refreshStatus }: ConnectionPageProps) {
+export function ConnectionPage({ id, approval, operation, refreshStatus }: ConnectionPageProps) {
+  const call = useMemo(() => connectionAPI(id, approval), [id, approval]);
   const [discovery] = useState(() => new WalletDiscovery(window));
   const { wallets, selectedId } = useSyncExternalStore(discovery.subscribe, discovery.getSnapshot);
   const wallet = wallets.find((item) => item.id === selectedId);
@@ -54,12 +59,14 @@ export function ConnectionPage({ id, operation, refreshStatus }: ConnectionPageP
   const previousCall = useRef('');
   const revision = useRef(0);
   const generation = useRef(0);
+  const approvalEnded = useRef(false);
 
   const refresh = useCallback(async () => {
+    if (approvalEnded.current) return;
     const stamp = ++generation.current;
     try {
-      const next = await connectionAPI<Connection>(id);
-      const current = await connectionAPI<Execution>(id, '/execution').catch((error) => {
+      const next = await call<Connection>();
+      const current = await call<Execution>('/execution').catch((error) => {
         if (error instanceof ConnectionError && error.code === 'execution_not_found') return undefined;
         throw error;
       });
@@ -70,25 +77,26 @@ export function ConnectionPage({ id, operation, refreshStatus }: ConnectionPageP
       }
     } catch (error) {
       if (live.current && stamp === generation.current) {
+        if (approval && error instanceof ConnectionError && ['approval_unavailable', 'invalid_approval_link'].includes(error.code)) {
+          approvalEnded.current = true;
+          own.current = '';
+        }
         setRequest(undefined);
         setMessage(errorMessage(error));
       }
     }
-  }, [id]);
+  }, [call, approval]);
 
   useEffect(() => {
     live.current = true;
     void refresh();
     const poll = window.setInterval(refresh, 3500);
     const heartbeat = window.setInterval(() => {
-      if (own.current) void connectionAPI<Execution>(id, '/execution/heartbeat', { id: own.current }).catch(() => void refresh());
+      if (own.current) void call('/execution/heartbeat', { id: own.current }).catch(() => void refresh());
     }, 10000);
     function leave() {
       live.current = false;
-      if (own.current) void fetch('/api/v1/browser/connections/' + id + '/execution/interrupt', {
-        method: 'POST', credentials: 'same-origin', mode: 'same-origin', redirect: 'error', keepalive: true,
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: own.current }),
-      }).catch(() => {});
+      if (own.current) void call('/execution/interrupt', { id: own.current }, true).catch(() => {});
     }
     function restore(event: PageTransitionEvent) { if (event.persisted) location.reload(); }
     window.addEventListener('pagehide', leave);
@@ -100,7 +108,7 @@ export function ConnectionPage({ id, operation, refreshStatus }: ConnectionPageP
       window.removeEventListener('pagehide', leave);
       window.removeEventListener('pageshow', restore);
     };
-  }, [id, refresh]);
+  }, [call, refresh]);
 
   useEffect(() => {
     function invalidate() {
@@ -122,10 +130,11 @@ export function ConnectionPage({ id, operation, refreshStatus }: ConnectionPageP
     setMessage('');
     try { await action(); }
     catch (error) {
-      if (live.current) {
+      if (live.current && !approvalEnded.current) {
         if (error instanceof ConnectionError && error.code === 'wallet_busy') {
           own.current = '';
-          await refreshStatus();
+          if (refreshStatus) await refreshStatus();
+          else setMessage(errorMessage(error));
         } else {
           setMessage(errorMessage(error));
         }
@@ -140,7 +149,7 @@ export function ConnectionPage({ id, operation, refreshStatus }: ConnectionPageP
 
   async function claim() {
     if (!own.current) own.current = newID();
-    const current = await connectionAPI<Execution>(id, '/execution/claim', { id: own.current });
+    const current = await call<Execution>('/execution/claim', { id: own.current });
     if (!live.current || current.phase !== 'ready') throw new ConnectionError('execution_conflict');
     previousCall.current = current.callId ?? '';
     setExecution(current);
@@ -159,7 +168,7 @@ export function ConnectionPage({ id, operation, refreshStatus }: ConnectionPageP
   async function invoke(selected: DiscoveredWallet, method: string) {
     const executionId = await claim();
     const callId = newID();
-    const permit = await connectionAPI<{ invoke: boolean }>(id, '/execution/begin', {
+    const permit = await call<{ invoke: boolean }>('/execution/begin', {
       id: executionId, callId, previousCallId: previousCall.current || undefined,
     });
     if (!permit.invoke) throw new ConnectionError('execution_conflict');
@@ -169,7 +178,7 @@ export function ConnectionPage({ id, operation, refreshStatus }: ConnectionPageP
       await selected.provider.request(method === 'wallet_switchEthereumChain'
         ? { method, params: [{ chainId: request!.chainId }] } : { method });
     } finally {
-      await connectionAPI(id, '/execution/return', { id: executionId, callId });
+      await call('/execution/return', { id: executionId, callId });
     }
     if (live.current) await readWallet(selected);
   }
@@ -185,11 +194,21 @@ export function ConnectionPage({ id, operation, refreshStatus }: ConnectionPageP
       return;
     }
     const info = wallet.info;
-    const result = await connectionAPI<Connection>(id, '/execution/complete', { id: executionId,
+    const result = await call<Connection>('/execution/complete', { id: executionId,
       wallet: info ? { kind: 'eip6963', name: info.name, rdns: info.rdns } : { kind: 'legacy', name: '浏览器注入钱包' },
       account: chosen, chainId: actual.chain,
     });
+    showDecision(result);
+  }
+
+  function showDecision(result: Connection) {
+    if (!live.current) return;
     own.current = '';
+    // Scoped reads stop at the decision. Keep the receipt even if an earlier poll returns 410.
+    approvalEnded.current = !!approval;
+    generation.current++;
+    setExecution(undefined);
+    setMessage('');
     setRequest(result);
   }
 
@@ -197,7 +216,7 @@ export function ConnectionPage({ id, operation, refreshStatus }: ConnectionPageP
     if (!execution) return;
     // User confirmed the previous popup is closed; fence late results using a new ID.
     if (execution.id === own.current && execution.phase === 'calling') {
-      await connectionAPI(id, '/execution/interrupt', { id: execution.id });
+      await call('/execution/interrupt', { id: execution.id });
     }
     const replacement = newID();
     own.current = replacement; // A lost response can be reconciled by observing this ID.
@@ -205,7 +224,7 @@ export function ConnectionPage({ id, operation, refreshStatus }: ConnectionPageP
     setAccount('');
     setSnapshot(undefined);
     discovery.clearSelection();
-    const next = await connectionAPI<Execution>(id, '/execution/recover', { id: replacement, previousId: execution.id });
+    const next = await call<Execution>('/execution/recover', { id: replacement, previousId: execution.id });
     own.current = next.phase === 'ready' ? next.id : '';
     setExecution(next);
   }
@@ -217,7 +236,7 @@ export function ConnectionPage({ id, operation, refreshStatus }: ConnectionPageP
   const canResume = interrupted || execution?.phase === 'calling' && execution.id === own.current;
   const recoveryAction = pending ? '已处理原钱包弹窗，继续连接' : '已处理原钱包弹窗，解除等待';
   return <main className="connection-page">
-    <header><h1>连接钱包</h1><OpenInBrowser /></header>
+    <header><h1>连接钱包</h1>{(!approval || pending) && <OpenInBrowser proof={approval?.proof} />}</header>
     {request && <section aria-label="连接请求">
       <dl>
         <div><dt>调用方提供的名称</dt><dd>{request.clientName}</dd></div>
@@ -246,9 +265,8 @@ export function ConnectionPage({ id, operation, refreshStatus }: ConnectionPageP
         </>}
         <button className="secondary" disabled={busy} onClick={() => void perform(async () => {
           const executionId = await claim();
-          const result = await connectionAPI<Connection>(id, '/execution/reject', { id: executionId });
-          own.current = '';
-          setRequest(result);
+          const result = await call<Connection>('/execution/reject', { id: executionId });
+          showDecision(result);
         })}>拒绝本次连接</button>
       </>}
       {request && canResume && !blocker && !busy && <button onClick={() => void perform(resume)}>
@@ -256,8 +274,8 @@ export function ConnectionPage({ id, operation, refreshStatus }: ConnectionPageP
       </button>}
       {pending && !available && !blocker && <p>{execution?.phase.includes('calling') ? '正在等待钱包操作结束。' : '此请求已有连接操作，请在原页面核对进度。'}</p>}
       <p role="status">{message || (busy ? '正在处理…' : !request ? '正在读取请求…' : '')}</p>
-      <button className="secondary" disabled={busy} onClick={() => { setMessage(''); void refreshStatus(); void refresh(); }}>重新检查请求</button>
+      {!approvalEnded.current && <button className="secondary" disabled={busy} onClick={() => { setMessage(''); void refreshStatus?.(); void refresh(); }}>重新检查请求</button>}
     </section>
-    <a href="/">浏览器授权管理</a>
+    {!approval && <a href="/">浏览器授权管理</a>}
   </main>;
 }

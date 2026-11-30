@@ -10,7 +10,7 @@ import { OpenInBrowser } from './OpenInBrowser';
 import { ActivityPage } from './ActivityPage';
 
 const messages = {
-  checking: ['正在检查浏览器授权', '正在连接本机 Wallet Bridge。'],
+  checking: ['正在打开 Wallet Bridge', '正在连接本机服务。'],
   unauthorized: ['需要浏览器授权', '当前浏览器尚未获得有效授权。'],
   'logged-out': ['已退出当前浏览器', '当前授权已撤销。需要再次访问时，请在本机终端重新授权。'],
   'link-error': ['授权链接已失效', '链接格式不正确、已过期或已被使用。请重新运行以下命令获取新链接。'],
@@ -19,7 +19,7 @@ const messages = {
   unavailable: ['暂时无法确认服务状态', '请确认本机服务正在运行，然后重新检查。需要启动服务时运行 wallet-bridge service ensure。'],
   'cookie-error': ['无法保存浏览器授权', '请确认当前浏览器允许本机网站保存 cookie，然后重新获取授权链接。'],
   preview: ['开发预览', '当前地址仅用于预览页面。完整授权流程请运行 wallet-bridge ui，并访问本地服务提供的页面。'],
-} satisfies Record<Exclude<View['kind'], 'authorized'>, [string, string]>;
+} satisfies Record<Exclude<View['kind'], 'authorized' | 'connection-approval' | 'invalid-approval'>, [string, string]>;
 
 function date(value: string) { return new Date(value).toLocaleString(); }
 
@@ -66,6 +66,12 @@ export function App({ initial }: { initial: Promise<View> }) {
     };
   }, [expiresAt, perform]);
 
+  if (view.kind === 'invalid-approval') {
+    return <main><h1>审批链接无效</h1><p>请从发起连接的工具重新复制完整审批链接。</p></main>;
+  }
+  if (view.kind === 'connection-approval') {
+    return <ConnectionPage key={view.id} id={view.id} approval={view.approval} />;
+  }
   const authorized = view.kind === 'authorized';
   const [title, description] = authorized
     ? ['浏览器已授权', '此浏览器可以访问本机 Wallet Bridge。钱包操作仍需由你确认。']

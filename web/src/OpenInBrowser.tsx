@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { bridgeOrigin, browserRequest } from './api/browser';
 
-export function OpenInBrowser() {
+export function OpenInBrowser({ proof }: { proof?: string }) {
   const [state, setState] = useState<'idle' | 'opening' | 'opened' | 'error'>('idle');
   const inFlight = useRef(false);
   const params = new URLSearchParams(location.search);
@@ -14,7 +14,7 @@ export function OpenInBrowser() {
     inFlight.current = true;
     setState('opening');
     try {
-      const response = await browserRequest('browser/open-request', { kind, id });
+      const response = await browserRequest('browser/open-request', { kind, id }, proof);
       setState(response.status === 204 ? 'opened' : 'error');
     } catch {
       setState('error');

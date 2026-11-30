@@ -7,7 +7,7 @@
         "description": "Local service access, browser authorization, client connection/Session and transaction lifecycle, browser execution coordination, wallet handoff and connection consent.",
         "title": "Wallet Bridge Local API",
         "contact": {},
-        "version": "1.20"
+        "version": "1.21"
     },
     "host": "127.0.0.1:18765",
     "basePath": "/api/v1",
@@ -1436,7 +1436,7 @@
         },
         "/browser/open-request": {
             "post": {
-                "description": "Accepts only a request kind and ID. The service constructs a fixed local URL. No management grant is needed or transferred. The destination page checks its own authorization.",
+                "description": "Opens a fixed local URL for this kind and ID. A supplied approval proof is forwarded only for the original pending request and deadline. Without a proof, opens the locator URL. No management grant or page key is transferred.",
                 "consumes": [
                     "application/json"
                 ],
@@ -1448,6 +1448,12 @@
                         "name": "Origin",
                         "in": "header",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Original single-request approval proof",
+                        "name": "X-Wallet-Bridge-Approval",
+                        "in": "header"
                     },
                     {
                         "description": "Request from the current approval link",
@@ -1469,14 +1475,32 @@
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
                     },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
                     "403": {
                         "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
                     },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
                     "405": {
                         "description": "Method Not Allowed",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "410": {
+                        "description": "Gone",
                         "schema": {
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
@@ -1489,6 +1513,12 @@
                     },
                     "415": {
                         "description": "Unsupported Media Type",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/api.ErrorResponse"
                         }
@@ -3480,7 +3510,7 @@
                 },
                 "minor": {
                     "type": "integer",
-                    "example": 20
+                    "example": 21
                 }
             }
         },
@@ -3960,7 +3990,8 @@
                         "browser.open-request",
                         "browser.approval-link.read",
                         "browser.approval-link.connections",
-                        "browser.approval-link.transactions"
+                        "browser.approval-link.transactions",
+                        "browser.approval-link.connection-page"
                     ]
                 },
                 "challenge": {
