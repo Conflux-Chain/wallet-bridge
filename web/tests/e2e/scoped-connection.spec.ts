@@ -48,6 +48,7 @@ test('a fresh wallet browser receives the same connection and confirms only once
     });
     await page.getByRole('button', { name: '在系统默认浏览器继续' }).click();
     await expect(wallet.getByText('Scoped CLI', { exact: true })).toBeVisible();
+    await expect(wallet.getByRole('button', { name: '在系统默认浏览器继续' })).toHaveCount(0);
     await wallet.getByRole('radio').check();
     await wallet.getByRole('button', { name: '读取账户和网络' }).click();
     await wallet.getByRole('button', { name: '授权访问账户' }).click();
@@ -89,6 +90,7 @@ test('copy preserves the full approval link and late legacy injection reveals it
     Object.defineProperty(window, 'ethereum', { value: { request() {}, on() {}, removeListener() {} } });
   });
   await expect(page.getByRole('radio', { name: /浏览器注入钱包/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: '在系统默认浏览器继续' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '复制完整链接' })).toHaveCount(0);
   expect(page.url() === url).toBe(true);
   expect(await connectionClient('connections/' + id)).toEqual(before);

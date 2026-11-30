@@ -242,7 +242,7 @@ export function ConnectionPage({ id, approval, operation, refreshStatus }: Conne
     return <main><WalletBrowserGuide discovery={discovery} proof={approval.proof} /></main>;
   }
   return <main className="connection-page">
-    <header><h1>连接钱包</h1>{(!approval || pending) && <OpenInBrowser proof={approval?.proof} />}</header>
+    <header><h1>连接钱包</h1>{!approval && wallets.length === 0 && <OpenInBrowser />}</header>
     {request && <section aria-label="连接请求">
       <dl>
         <div><dt>调用方提供的名称</dt><dd>{request.clientName}</dd></div>

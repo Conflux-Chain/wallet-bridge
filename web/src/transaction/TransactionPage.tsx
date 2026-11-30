@@ -188,7 +188,7 @@ export function TransactionPage({ id, grant, approval, canReject, canCoordinate,
   return <main className="transaction-page">
     {report}
     <header><a className="review-brand" href={approval ? undefined : '/'}><span className="brand-mark" aria-hidden="true">W</span>Wallet Bridge</a>
-      {(!approval || (!receipt && review?.state === 'pending')) && <OpenInBrowser proof={approval?.proof} />}
+      {!approval && wallets.length === 0 && <OpenInBrowser />}
       <div className="review-title"><h1>交易审阅</h1><div className="actions">
         {!receipt && <button type="button" className="secondary" disabled={rejecting} onClick={() => setAttempt(n => n + 1)}>刷新状态</button>}
         {canReject && !receipt && review?.state === 'pending' && !(approval && execution.sending) &&
