@@ -5,7 +5,7 @@ export interface ReviewProgress {
   recoverFromId?: string;
 }
 type Command = {
-  action: 'claim' | 'recover' | 'heartbeat' | 'begin_preparation' | 'return_preparation';
+  action: 'claim' | 'recover' | 'heartbeat' | 'begin_preparation' | 'return_preparation' | 'return_unused_send';
   id: string;
   previousId?: string;
   callId?: string;

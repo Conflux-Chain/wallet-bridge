@@ -75,6 +75,7 @@ const (
 	RecoverReview         ReviewAction = "recover"
 	BeginPreparationCall  ReviewAction = "begin_preparation"
 	ReturnPreparationCall ReviewAction = "return_preparation"
+	ReturnUnusedSend      ReviewAction = "return_unused_send"
 )
 
 type ReviewCommand struct {

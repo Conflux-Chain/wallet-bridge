@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"github.com/Conflux-Chain/wallet-bridge/internal/app"
@@ -77,4 +78,43 @@ WHERE transaction_id = ?`, input.CallID, now.UnixMilli(), req.ID)
 		return nil, err
 	}
 	return finish(&req.Transaction, nil)
+}
+
+// Only the original live sender can give back a permit it never invoked.
+// Keep call_id as the predecessor so a replay cannot obtain that permit again.
+func returnUnusedSend(ctx context.Context, tx *sql.Tx, ref app.TransactionReviewRef, callID string, req app.TransactionRequest, review app.TransactionReview, now time.Time) (app.ReviewResult, error) {
+	if review.TransactionReviewRef != ref || review.CallID != callID {
+		return app.ReviewResult{}, app.ErrTransactionReviewConflict
+	}
+	if req.HandedOffAt == nil && (review.Phase == app.ExecutionReady || review.Phase == app.ExecutionFinished) {
+		return app.ReviewResult{Review: review}, nil
+	}
+	if req.State != app.TransactionAwaitingWallet || review.Phase != app.ExecutionCalling {
+		return app.ReviewResult{}, app.ErrTransactionReviewConflict
+	}
+	session, err := scanSession(tx.QueryRowContext(ctx, sessionSelect+" WHERE id = ?", req.SessionID))
+	if err != nil {
+		return app.ReviewResult{}, err
+	}
+	review.Phase = app.ExecutionReady
+	if err := saveReview(ctx, tx, review.ID, review); err != nil {
+		return app.ReviewResult{}, err
+	}
+	if _, err := tx.ExecContext(ctx, "UPDATE transaction_requests SET state = 'pending', handed_off_at = NULL WHERE id = ?", req.ID); err != nil {
+		return app.ReviewResult{}, err
+	}
+	// Closing a Session while the permit was outstanding skipped this request.
+	// Apply the first effective deadline or closure before making it available.
+	at := now
+	if session.ClosedAt != nil && session.ClosedAt.Before(at) {
+		at = *session.ClosedAt
+	}
+	status, err := transactionStatusInTx(ctx, tx, req.ID, at, session.ClosedAt != nil)
+	if err != nil {
+		return app.ReviewResult{}, err
+	}
+	if status.State != app.TransactionPending {
+		review.Phase = app.ExecutionFinished
+	}
+	return app.ReviewResult{Review: review}, nil
 }

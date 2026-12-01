@@ -13,6 +13,7 @@ function matchingWallets(discovery: WalletDiscovery, binding: TransactionReview[
 }
 
 interface WalletFields {
+  onMismatch: (mismatch: boolean) => void;
   actionBar: HTMLElement | null;
   networkField: HTMLElement | null;
   senderField: HTMLElement | null;
@@ -22,9 +23,16 @@ export function TransactionWallet({ review, execution, discovery, ...fields }: {
   review: TransactionReview; execution?: ReviewExecution; discovery: WalletDiscovery;
 } & WalletFields) {
   const matches = matchingWallets(discovery, review.wallet);
+  const { onMismatch } = fields;
+  const matched = matches.length === 1 ? matches[0] : undefined;
+  const previousWallet = useRef<DiscoveredWallet | undefined>(undefined);
+  useEffect(() => {
+    if ((previousWallet.current && matched !== previousWallet.current) || matches.length > 1) onMismatch(true);
+    if (matched) previousWallet.current = matched;
+  }, [matched, matches.length, onMismatch]);
   return <section className="wallet-check" aria-label="钱包状态核对">
-    {matches.length === 1
-      ? <WalletReadings key={matches[0].id} wallet={matches[0]} review={review} discovery={discovery} execution={execution} {...fields} />
+    {matched
+      ? <WalletReadings key={matched.id} wallet={matched} review={review} discovery={discovery} execution={execution} {...fields} />
       : <>
         <p>{matches.length > 1 ? '多个钱包使用相同的名称和 rdns。请在只启用目标钱包的浏览器配置中重新打开原交易。'
           : '未发现 Session 固定的钱包。请检查浏览器配置和扩展是否已启用。'}</p>
@@ -33,7 +41,7 @@ export function TransactionWallet({ review, execution, discovery, ...fields }: {
   </section>;
 }
 
-function WalletReadings({ wallet, review, discovery, execution, actionBar, networkField, senderField }: {
+function WalletReadings({ wallet, review, discovery, execution, actionBar, networkField, senderField, onMismatch }: {
   wallet: DiscoveredWallet; review: TransactionReview; discovery: WalletDiscovery; execution?: ReviewExecution;
 } & WalletFields) {
   const mounted = useRef(false);
@@ -123,11 +131,16 @@ function WalletReadings({ wallet, review, discovery, execution, actionBar, netwo
     };
   }, [confirmed, attempt, wallet, discovery, kind, name, rdns]);
 
+  const tx = review.transaction;
+  const networkMatches = reading?.chain === tx.chainId;
+  const accountMatches = reading?.accounts.includes(tx.from.toLowerCase());
+  useEffect(() => {
+    if (reading) onMismatch(!networkMatches || !accountMatches);
+  }, [reading, networkMatches, accountMatches, onMismatch]);
   if (!confirmed) return <>
     <p>请核实当前浏览器注入的是建立 Session 时使用的钱包。</p>
     <button type="button" className="secondary" onClick={() => { discovery.refresh(); setConfirmed(true); }}>使用当前注入钱包</button>
   </>;
-  const tx = review.transaction;
   function isFixedWallet() {
     discovery.refresh();
     const matches = matchingWallets(discovery, review.wallet);
@@ -154,15 +167,13 @@ function WalletReadings({ wallet, review, discovery, execution, actionBar, netwo
         return '';
       } catch (error) {
         if ((error as { code?: number } | null)?.code === 4001)
-          return '已在钱包中拒绝此次操作。交易仍可在原期限内重试或拒绝。';
+          return '已在钱包中拒绝此次操作。交易仍可在原期限内重试或取消。';
         return method === 'wallet_switchEthereumChain' ? '切链未完成，请在钱包中选择目标网络。' : '授权未完成，请在钱包中检查站点的账户授权。';
       } finally {
         if (mounted.current) setAttempt(n => n + 1);
       }
     });
   }
-  const networkMatches = reading?.chain === tx.chainId;
-  const accountMatches = reading?.accounts.includes(tx.from.toLowerCase());
   return <>
     {!reading && <p aria-live="polite">{message}</p>}
     {reading && !networkMatches && networkField && createPortal(<div className="wallet-correction" aria-label="网络纠正" role="group">

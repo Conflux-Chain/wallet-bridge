@@ -12,7 +12,7 @@ type TransactionReviewStatusResponse struct {
 }
 
 type TransactionReviewCommand struct {
-	Action     app.ReviewAction `json:"action" swaggertype:"string" validate:"required" enums:"claim,heartbeat,interrupt,recover,begin_preparation,return_preparation"`
+	Action     app.ReviewAction `json:"action" swaggertype:"string" validate:"required" enums:"claim,heartbeat,interrupt,recover,begin_preparation,return_preparation,return_unused_send"`
 	ID         string           `json:"id" validate:"required" minlength:"32" maxlength:"32"`
 	PreviousID string           `json:"previousId,omitempty" minlength:"32" maxlength:"32"`
 	CallID     string           `json:"callId,omitempty" minlength:"32" maxlength:"32"`
@@ -45,7 +45,7 @@ func (h *handler) observeTransactionReview(w http.ResponseWriter, r *http.Reques
 }
 
 // @Summary Coordinate a review or a wallet preparation call
-// @Description Use a page-generated execution id. Claim, heartbeat and interrupt require only action and id. Recover takes a new id and the observed recoverFromId as previousId. Begin preparation takes a fresh callId and the preceding call ID as previousId, omitted for the first call. Return preparation uses the original callId. Reuse IDs on retry. Invoke a wallet preparation only on invoke=true. After a send handoff only heartbeat and interrupt are available here.
+// @Description Use a page-generated execution id. Claim, heartbeat and interrupt require only action and id. Recover takes a new id and the observed recoverFromId as previousId. Begin preparation takes a fresh callId and the preceding call ID as previousId, omitted for the first call. Return preparation uses the original callId. Reuse IDs on retry. Invoke a wallet preparation only on invoke=true. Only the original live sender may return_unused_send with the original callId after receiving an unused permit. Never return a permit once the wallet send has been invoked.
 // @Accept json
 // @Produce json
 // @Security BrowserCookie

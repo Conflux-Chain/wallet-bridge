@@ -16,6 +16,43 @@ async function issueLink(browser: Browser) {
   } finally { await setup.close(); }
 }
 
+test('account changes after a scoped send permit allow explicit cancellation on the original request', async ({ page, browser }) => {
+  const { id, url } = await issueLink(browser);
+  await install(page);
+  await page.goto(url);
+  await page.route('**/' + id + '/send', async route => {
+    const response = await route.fetch();
+    expect((await response.json()).invoke).toBe(true);
+    await page.evaluate(() => {
+      window.reviewWallet.accounts = ['0x' + '33'.repeat(20)];
+      window.reviewWallet.event('accountsChanged');
+    });
+    await route.fulfill({ response });
+  });
+  let returns = 0;
+  await page.route('**/' + id + '/execution', async route => {
+    if (route.request().postDataJSON()?.action === 'return_unused_send') {
+      returns++;
+      if (returns === 1) {
+        expect((await route.fetch()).ok()).toBe(true);
+        await route.abort();
+        return;
+      }
+    }
+    await route.continue();
+  });
+  await send(page).click();
+  await expect(page.getByRole('group', { name: '账户纠正' })).toBeVisible();
+  const cancel = page.getByRole('button', { name: '取消这笔交易' });
+  await expect(cancel).toBeEnabled();
+  expect(returns).toBe(2);
+  expect((await connectionClient('transactions/' + id)).state).toBe('pending');
+  await cancel.click();
+  await expect(page.getByRole('status')).toHaveText('已取消');
+  expect((await connectionClient('transactions/' + id)).state).toBe('canceled');
+  expect(await sends(page)).toBe(0);
+});
+
 test('copied transaction link keeps one sender and accepts its late hash after restart', async ({ page, browser }) => {
   const { id, url } = await issueLink(browser);
   await install(page);

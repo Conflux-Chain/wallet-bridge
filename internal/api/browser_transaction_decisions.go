@@ -41,6 +41,24 @@ func (h *handler) rejectBrowserTransaction(w http.ResponseWriter, r *http.Reques
 	writeTransaction(w, req, err)
 }
 
+// @Summary Cancel a pending transaction from its review page
+// @Description Ends the original request on explicit cancellation before wallet handoff. Accepts an empty body or {}.
+// @Security BrowserCookie
+// @Security ApprovalLink && ApprovalPage
+// @Produce json
+// @Param Origin header string true "Exact local service origin"
+// @Param id path string true "Transaction request ID"
+// @Success 200 {object} TransactionResponse
+// @Failure 400,401,403,404,405,409,410,413,415,500 {object} ErrorResponse
+// @Router /browser/transactions/{id}/cancel [post]
+func (h *handler) cancelBrowserTransaction(w http.ResponseWriter, r *http.Request, ref app.TransactionReviewRef) {
+	if !decodeBody(w, r, &struct{}{}, true) {
+		return
+	}
+	req, err := h.config.Transactions.CancelReviewedTransaction(r.Context(), ref)
+	writeTransaction(w, req, err)
+}
+
 // @Summary Obtain a one-time transaction send permit
 // @Description After user confirmation, submit the observed wallet binding and a fresh send call ID. Only invoke=true with the returned frozen payload permits the page to call the wallet. Retry transport failures with the original IDs.
 // @Security BrowserCookie

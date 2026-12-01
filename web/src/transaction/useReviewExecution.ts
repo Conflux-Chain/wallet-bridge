@@ -160,7 +160,14 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
       if (permit.invoke === true && permit.transaction && ownsReview()) {
         const stillCurrent = await checkWallet();
         const confirmed = stillCurrent && await changeReview(transaction, { action: 'heartbeat', id: lease.id }, approval).catch(() => undefined);
-        if (confirmed?.phase === 'calling' && stillCurrent?.() && ownsReview()) {
+        const canInvoke = confirmed?.phase === 'calling' && stillCurrent?.() && ownsReview();
+        if (!canInvoke && review.canReturnUnusedSend && ownsReview()) {
+          const restored = await changeReview(transaction, { action: 'return_unused_send', id: lease.id, callId }, approval);
+          lease.lastCall = callId;
+          setProgress(restored);
+          return '';
+        }
+        if (canInvoke) {
           try {
             const walletResult = invoke(permit.transaction);
             if (approval) onReceipt({ id: transaction, state: 'awaiting_wallet' });

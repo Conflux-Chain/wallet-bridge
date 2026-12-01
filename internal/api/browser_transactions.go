@@ -19,6 +19,8 @@ func (h *handler) routeBrowserTransactions(w http.ResponseWriter, r *http.Reques
 		h.getBrowserTransaction(w, r, id)
 	case resource == "reject":
 		h.serveTransactionResource(w, r, http.MethodPost, id, h.rejectBrowserTransaction)
+	case resource == "cancel":
+		h.serveTransactionResource(w, r, http.MethodPost, id, h.cancelBrowserTransaction)
 	case resource == "send":
 		h.serveTransactionResource(w, r, http.MethodPost, id, h.grantBrowserSend)
 	case resource == "result":
@@ -43,7 +45,8 @@ func (h *handler) routeBrowserTransactions(w http.ResponseWriter, r *http.Reques
 
 type BrowserTransactionResponse struct {
 	TransactionResponse
-	Wallet WalletResponse `json:"wallet"`
+	Wallet              WalletResponse `json:"wallet"`
+	CanReturnUnusedSend bool           `json:"canReturnUnusedSend"`
 }
 
 func (h *handler) serveTransactionResource(w http.ResponseWriter, r *http.Request, verb, id string, action func(http.ResponseWriter, *http.Request, app.TransactionReviewRef)) {
@@ -115,5 +118,5 @@ func (h *handler) getBrowserTransaction(w http.ResponseWriter, r *http.Request, 
 		transactionFailure(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, BrowserTransactionResponse{TransactionResponse: transactionResponse(req), Wallet: walletResponse(session.Wallet)})
+	writeJSON(w, http.StatusOK, BrowserTransactionResponse{TransactionResponse: transactionResponse(req), Wallet: walletResponse(session.Wallet), CanReturnUnusedSend: true})
 }

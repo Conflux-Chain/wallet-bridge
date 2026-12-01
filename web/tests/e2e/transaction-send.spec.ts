@@ -57,10 +57,19 @@ test('an account change before clicking and a chain change during handoff both b
     expect((await response.json()).invoke).toBe(true);
     await page.evaluate(() => { window.reviewWallet.chain = '0x1'; });
     await route.fulfill({ response });
-  });
+  }, { times: 1 });
   await sendButton(page).click();
-  await expect(page.getByText('结果未确定', { exact: true })).toBeVisible();
+  const correction = page.getByRole('button', { name: /切换到.*71/ });
+  await expect(correction).toBeEnabled();
+  expect((await connectionClient('transactions/' + id)).state).toBe('pending');
   expect(await countSends(page)).toBe(0);
+  await correction.click();
+  await expect(sendButton(page)).toBeEnabled();
+  expect(await countSends(page)).toBe(0);
+  await sendButton(page).click();
+  await expect.poll(() => countSends(page)).toBe(1);
+  await page.evaluate(hash => window.reviewWallet.finishSend({ hash }), txHash);
+  await expect(page.getByText(txHash, { exact: true })).toBeVisible();
 });
 
 test('lost send permission is retried with original IDs and never invokes the wallet', async ({ page }) => {
@@ -89,7 +98,31 @@ test('a second matching provider announced during the final heartbeat blocks the
     await route.continue();
   });
   await sendButton(page).click();
-  await expect(page.getByText('结果未确定', { exact: true })).toBeVisible();
+  await expect(page.getByText(/多个钱包使用相同/)).toBeVisible();
+  await expect.poll(async () => (await connectionClient('transactions/' + id)).state).toBe('pending');
+  await page.getByRole('button', { name: '取消这笔交易' }).click();
+  await expect.poll(async () => (await connectionClient('transactions/' + id)).state).toBe('canceled');
+  expect(await countSends(page)).toBe(0);
+});
+
+test('replacing the legacy wallet after the permit never invokes the replacement provider', async ({ page }) => {
+  const id = await createReview(page, '0x47', {}, undefined, { kind: 'legacy', name: '浏览器注入钱包' });
+  await install(page, true);
+  await page.goto('/?transaction=' + id);
+  const confirmWallet = page.getByRole('button', { name: '使用当前注入钱包' });
+  await confirmWallet.click();
+  await page.route('**/' + id + '/send', async route => {
+    const response = await route.fetch();
+    expect((await response.json()).invoke).toBe(true);
+    await page.evaluate(() => window.reviewWallet.replaceLegacy());
+    await route.fulfill({ response });
+  });
+  await sendButton(page).click();
+  await expect(confirmWallet).toBeVisible();
+  await expect.poll(async () => (await connectionClient('transactions/' + id)).state).toBe('pending');
+  expect(await page.evaluate(() => window.reviewWallet.calls.some(method => method.startsWith('other/')))).toBe(false);
+  await page.getByRole('button', { name: '取消这笔交易' }).click();
+  await expect(page.getByText('已取消', { exact: true })).toBeVisible();
   expect(await countSends(page)).toBe(0);
 });
 

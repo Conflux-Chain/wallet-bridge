@@ -7,7 +7,7 @@
         "description": "Local service access, browser authorization, client connection/Session and transaction lifecycle, browser execution coordination, wallet handoff and connection consent.",
         "title": "Wallet Bridge Local API",
         "contact": {},
-        "version": "1.23"
+        "version": "1.24"
     },
     "host": "127.0.0.1:18765",
     "basePath": "/api/v1",
@@ -1844,6 +1844,108 @@
                 }
             }
         },
+        "/browser/transactions/{id}/cancel": {
+            "post": {
+                "security": [
+                    {
+                        "BrowserCookie": []
+                    },
+                    {
+                        "ApprovalLink": [],
+                        "ApprovalPage": []
+                    }
+                ],
+                "description": "Ends the original request on explicit cancellation before wallet handoff. Accepts an empty body or {}.",
+                "produces": [
+                    "application/json"
+                ],
+                "summary": "Cancel a pending transaction from its review page",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "Exact local service origin",
+                        "name": "Origin",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "Transaction request ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/api.TransactionResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "405": {
+                        "description": "Method Not Allowed",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "410": {
+                        "description": "Gone",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "413": {
+                        "description": "Request Entity Too Large",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "415": {
+                        "description": "Unsupported Media Type",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/api.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/browser/transactions/{id}/execution": {
             "get": {
                 "security": [
@@ -1930,7 +2032,7 @@
                         "ApprovalPage": []
                     }
                 ],
-                "description": "Use a page-generated execution id. Claim, heartbeat and interrupt require only action and id. Recover takes a new id and the observed recoverFromId as previousId. Begin preparation takes a fresh callId and the preceding call ID as previousId, omitted for the first call. Return preparation uses the original callId. Reuse IDs on retry. Invoke a wallet preparation only on invoke=true. After a send handoff only heartbeat and interrupt are available here.",
+                "description": "Use a page-generated execution id. Claim, heartbeat and interrupt require only action and id. Recover takes a new id and the observed recoverFromId as previousId. Begin preparation takes a fresh callId and the preceding call ID as previousId, omitted for the first call. Return preparation uses the original callId. Reuse IDs on retry. Invoke a wallet preparation only on invoke=true. Only the original live sender may return_unused_send with the original callId after receiving an unused permit. Never return a permit once the wallet send has been invoked.",
                 "consumes": [
                     "application/json"
                 ],
@@ -3578,7 +3680,7 @@
                 },
                 "minor": {
                     "type": "integer",
-                    "example": 23
+                    "example": 24
                 }
             }
         },
@@ -3767,6 +3869,9 @@
         "api.BrowserTransactionResponse": {
             "type": "object",
             "properties": {
+                "canReturnUnusedSend": {
+                    "type": "boolean"
+                },
                 "clientName": {
                     "type": "string"
                 },
@@ -4065,7 +4170,8 @@
                         "browser.approval-link.transactions",
                         "browser.approval-link.connection-page",
                         "browser.approval-link.transaction-page",
-                        "activity.list"
+                        "activity.list",
+                        "browser.transactions.return-unused-send"
                     ]
                 },
                 "challenge": {
@@ -4355,7 +4461,8 @@
                         "interrupt",
                         "recover",
                         "begin_preparation",
-                        "return_preparation"
+                        "return_preparation",
+                        "return_unused_send"
                     ]
                 },
                 "callId": {

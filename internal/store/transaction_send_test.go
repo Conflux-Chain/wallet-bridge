@@ -25,6 +25,64 @@ func grantAt(s *Store, ref app.TransactionReviewRef, input app.TransactionSendIn
 	return s.grantTransactionSend(context.Background(), ref, input, func() time.Time { return now })
 }
 
+func TestReturnUnusedSend(t *testing.T) {
+	ctx := context.Background()
+	s := openTestStore(t, filepath.Join(t.TempDir(), "data"))
+	ref, input, _, now := sendFixture(t, s)
+	if payload, err := grantAt(s, ref, input, now); err != nil || payload == nil {
+		t.Fatal(payload, err)
+	}
+	unused := app.ReviewCommand{Action: app.ReturnUnusedSend, CallID: input.CallID}
+	other := ref
+	other.ID = strings.Repeat("f", 32)
+	applyReview(t, s, other, unused, now, app.ErrTransactionReviewConflict)
+	returned := applyReview(t, s, ref, unused, now, nil)
+	if returned.Invoke || returned.Review.Phase != app.ExecutionReady || applyReview(t, s, ref, unused, now, nil) != returned {
+		t.Fatalf("unused permit was not returned idempotently: %+v", returned)
+	}
+	if _, err := grantAt(s, ref, input, now); !errors.Is(err, app.ErrTransactionReviewConflict) {
+		t.Fatal("old permit replay", err)
+	}
+	next := input
+	next.PreviousCallID, next.CallID = input.CallID, strings.Repeat("e", 32)
+	if payload, err := grantAt(s, ref, next, now); err != nil || payload == nil {
+		t.Fatal("fresh confirmation", payload, err)
+	}
+	applyReview(t, s, ref, unused, now, app.ErrTransactionReviewConflict)
+	old := app.TransactionSendRef{TransactionReviewRef: ref, CallID: input.CallID}
+	if _, err := s.recordTransactionError(ctx, old, 0, func() time.Time { return now }); !errors.Is(err, app.ErrTransactionReviewConflict) {
+		t.Fatal("stale result changed newer send", err)
+	}
+}
+
+func TestReturnUnusedSendAtDeadline(t *testing.T) {
+	for _, closeFirst := range []bool{false, true} {
+		ctx := context.Background()
+		s := openTestStore(t, filepath.Join(t.TempDir(), "data"))
+		ref, input, session, now := sendFixture(t, s)
+		deadline := now.Add(2 * time.Second)
+		if _, err := s.db.Exec("UPDATE transaction_requests SET created_at = ?, expires_at = ? WHERE id = ?",
+			deadline.Add(-app.TransactionRequestLifetime).UnixMilli(), deadline.UnixMilli(), ref.TransactionID); err != nil {
+			t.Fatal(err)
+		}
+		if payload, err := grantAt(s, ref, input, now); err != nil || payload == nil {
+			t.Fatal(payload, err)
+		}
+		want, finished := app.TransactionExpired, deadline
+		if closeFirst {
+			want, finished = app.TransactionCanceled, now.Add(time.Second)
+			if _, err := s.CloseSession(ctx, session.ID, finished); err != nil {
+				t.Fatal(err)
+			}
+		}
+		result := applyReview(t, s, ref, app.ReviewCommand{Action: app.ReturnUnusedSend, CallID: input.CallID}, deadline, nil)
+		req, err := s.GetTransactionRequest(ctx, ref.TransactionID, deadline)
+		if err != nil || result.Review.Phase != app.ExecutionFinished || req.State != want || req.FinishedAt == nil || !req.FinishedAt.Equal(finished) || req.HandedOffAt != nil {
+			t.Fatalf("closeFirst=%v: %+v, %+v, %v", closeFirst, result, req, err)
+		}
+	}
+}
+
 func TestTransactionSendReplayAndRestart(t *testing.T) {
 	ctx := context.Background()
 	dir := filepath.Join(t.TempDir(), "data")
