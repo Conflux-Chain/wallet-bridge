@@ -1,20 +1,129 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { cli, connectionClient, origin } from './bridge';
 import { install } from './review-wallet-fixture';
-import { createReview } from './transaction-fixture';
+import { account, createReview, to } from './transaction-fixture';
 
 const hash = '0x' + '71'.repeat(32);
 const send = (page: Page) => page.getByRole('button', { name: '前往钱包确认' });
 const sends = (page: Page) => page.evaluate(() => window.reviewWallet.sends.length);
 
-async function issueLink(browser: Browser) {
+async function issueLink(browser: Browser, wallet?: { kind: string; name: string; rdns: string }) {
   const setup = await browser.newPage();
   try {
-    const id = await createReview(setup, '0x47', { value: '13', data: '0x0001' }, '测试单笔交易');
+    const id = await createReview(setup, '0x47', { value: '13', data: '0x0001' }, '测试单笔交易', wallet);
     const { url } = await connectionClient('control/approval-links', { kind: 'transaction', id });
     return { id, url: url as string };
   } finally { await setup.close(); }
 }
+
+test('account changes after a scoped send permit allow explicit cancellation on the original request', async ({ page, browser }) => {
+  const { id, url } = await issueLink(browser);
+  await install(page);
+  await page.goto(url);
+  await page.route('**/' + id + '/send', async route => {
+    const response = await route.fetch();
+    expect((await response.json()).invoke).toBe(true);
+    await page.evaluate(() => {
+      window.reviewWallet.accounts = ['0x' + '33'.repeat(20)];
+      window.reviewWallet.event('accountsChanged');
+    });
+    await route.fulfill({ response });
+  });
+  let returns = 0;
+  await page.route('**/' + id + '/execution', async route => {
+    if (route.request().postDataJSON()?.action === 'return_unused_send') {
+      returns++;
+      if (returns === 1) {
+        expect((await route.fetch()).ok()).toBe(true);
+        await route.abort();
+        return;
+      }
+    }
+    await route.continue();
+  });
+  await send(page).click();
+  await expect(page.getByRole('group', { name: '账户纠正' })).toBeVisible();
+  const cancel = page.getByRole('button', { name: '取消这笔交易' });
+  await expect(cancel).toBeEnabled();
+  expect(returns).toBe(2);
+  expect((await connectionClient('transactions/' + id)).state).toBe('pending');
+  await cancel.click();
+  await expect(page.getByRole('status')).toHaveText('已取消');
+  expect((await connectionClient('transactions/' + id)).state).toBe('canceled');
+  expect(await sends(page)).toBe(0);
+});
+
+test('a stalled account read cannot hide a network change on the scoped transaction page', async ({ page, browser }) => {
+  const { id, url } = await issueLink(browser);
+  await install(page);
+  await page.goto(url);
+  await expect(send(page)).toBeEnabled();
+  await page.evaluate(() => {
+    window.reviewWallet.delayAccountRead();
+    window.reviewWallet.chain = '0x1';
+  });
+  await expect(page.getByRole('button', { name: /切换到.*71/ })).toBeVisible({ timeout: 8000 });
+  await expect(send(page)).toBeDisabled();
+  expect((await connectionClient('transactions/' + id)).state).toBe('pending');
+  expect(await sends(page)).toBe(0);
+});
+
+test('MetaMask approval follows the site account and network independently while both accounts stay authorized', async ({page, browser}) => {
+  const wallet = { kind: 'eip6963', name: 'MetaMask', rdns: 'io.metamask' };
+  const { id, url } = await issueLink(browser, wallet);
+  await install(page, false, wallet);
+  await page.goto(url);
+  const sender = page.getByRole('group', { name: '账户纠正' });
+  const network = page.getByRole('group', { name: '网络纠正' });
+  await expect(sender.getByText(to, { exact: true })).toBeVisible();
+  await expect(send(page)).toBeDisabled();
+  await page.evaluate(([a, b]) => { window.reviewWallet.accounts = [a, b]; window.reviewWallet.event('accountsChanged'); }, [account, to]);
+  await expect(send(page)).toBeEnabled();
+  await page.evaluate(([b, a]) => { window.reviewWallet.accounts = [b, a]; window.reviewWallet.chain = '0x1'; }, [to, account]);
+  await expect(sender).toBeVisible({ timeout: 8000 });
+  await expect(network).toContainText('Ethereum Mainnet（1）');
+  await expect(send(page)).toBeDisabled();
+  await network.getByRole('button', { name: /切换到.*71/ }).click();
+  await expect(network).toHaveCount(0);
+  await expect(send(page)).toBeDisabled();
+  await page.evaluate(([a, b]) => { window.reviewWallet.accounts = [a, b]; window.reviewWallet.event('accountsChanged'); }, [account, to]);
+  await expect(send(page)).toBeEnabled();
+  // A silent reorder after the last paint is also checked on click.
+  await page.evaluate(([b, a]) => { window.reviewWallet.accounts = [b, a]; }, [to, account]);
+  await send(page).click();
+  await expect(sender).toBeVisible();
+  expect((await connectionClient('transactions/' + id)).state).toBe('pending');
+  expect(await sends(page)).toBe(0);
+  await page.evaluate(([a, b]) => { window.reviewWallet.accounts = [a, b]; window.reviewWallet.event('accountsChanged'); }, [account, to]);
+  await expect(send(page)).toBeEnabled();
+  await page.route('**/' + id + '/execution', async route => {
+    const response = await route.fetch();
+    if (route.request().postDataJSON()?.action === 'heartbeat' && (await response.json()).phase === 'calling') {
+      await page.evaluate(([b, a]) => { window.reviewWallet.accounts = [b, a]; }, [to, account]);
+    }
+    await route.fulfill({ response });
+  });
+  await send(page).click();
+  await expect(sender).toBeVisible();
+  await expect.poll(async () => (await connectionClient('transactions/' + id)).state).toBe('pending');
+  expect(await sends(page)).toBe(0);
+  // Returning an unused permit keeps this review's wallet reservation until the user finishes it.
+  await page.getByRole('button', { name: '取消这笔交易' }).click();
+  await expect(page.getByRole('status')).toHaveText('已取消');
+});
+
+test('a multi-account provider without a current account must resolve the sender before confirmation', async ({page, browser}) => {
+  const {url} = await issueLink(browser);
+  await install(page);
+  await page.goto(url);
+  await expect(send(page)).toBeEnabled();
+  await page.evaluate(() => { window.reviewWallet.selectedAddress = null; window.reviewWallet.event('accountsChanged'); });
+  await expect(page.getByText(/无法确认本站当前账户/)).toBeVisible();
+  await expect(send(page)).toBeDisabled();
+  await page.evaluate(a => { window.reviewWallet.accounts = [a]; window.reviewWallet.event('accountsChanged'); }, account);
+  await expect(send(page)).toBeEnabled();
+  expect(await sends(page)).toBe(0);
+});
 
 test('copied transaction link keeps one sender and accepts its late hash after restart', async ({ page, browser }) => {
   const { id, url } = await issueLink(browser);

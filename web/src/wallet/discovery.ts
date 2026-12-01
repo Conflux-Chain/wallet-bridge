@@ -1,4 +1,5 @@
 export interface EIP1193Provider {
+  readonly selectedAddress?: unknown;
   request(args: { method: string; params?: readonly unknown[] | object }): Promise<unknown>;
   on(event: string, listener: (...args: unknown[]) => void): unknown;
   removeListener(event: string, listener: (...args: unknown[]) => void): unknown;

@@ -27,6 +27,14 @@ func (s *Store) CancelTransactionRequest(ctx context.Context, id string, now tim
 }
 
 func (s *Store) RejectTransactionRequest(ctx context.Context, ref app.TransactionReviewRef) (app.TransactionRequest, error) {
+	return s.finishBrowserTransaction(ctx, ref, app.TransactionRejected)
+}
+
+func (s *Store) CancelReviewedTransaction(ctx context.Context, ref app.TransactionReviewRef) (app.TransactionRequest, error) {
+	return s.finishBrowserTransaction(ctx, ref, app.TransactionCanceled)
+}
+
+func (s *Store) finishBrowserTransaction(ctx context.Context, ref app.TransactionReviewRef, outcome app.TransactionState) (app.TransactionRequest, error) {
 	id := ref.TransactionID
 	if !validID(id) {
 		return app.TransactionRequest{}, app.ErrInvalidTransaction
@@ -44,16 +52,19 @@ func (s *Store) RejectTransactionRequest(ctx context.Context, ref app.Transactio
 	if err != nil {
 		return app.TransactionRequest{}, err
 	}
-	if ref.ApprovalPageID != "" && (req.HandedOffAt != nil || !now.Before(req.ExpiresAt) || (req.State != app.TransactionPending && req.State != app.TransactionRejected)) {
+	if ref.ApprovalPageID != "" && (req.HandedOffAt != nil || !now.Before(req.ExpiresAt) || (req.State != app.TransactionPending && req.State != outcome)) {
 		return app.TransactionRequest{}, app.ErrTransactionReviewConflict
 	}
-	if req.State == app.TransactionPending {
+	pending := req.State == app.TransactionPending
+	if pending {
 		// Stop pending work with the same trigger used by client cancellation.
 		// The result row records the user's decision for history and all readers.
 		req, err = cancelPendingTransaction(ctx, tx, req, now)
 		if err != nil {
 			return app.TransactionRequest{}, err
 		}
+	}
+	if pending && outcome == app.TransactionRejected {
 		_, err = tx.ExecContext(ctx, `INSERT INTO transaction_results (transaction_id, outcome, tx_hash, reported_at)
 VALUES (?, 'rejected', '', ?)`, id, req.FinishedAt.UnixMilli())
 		if err != nil {

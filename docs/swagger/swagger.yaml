@@ -6,7 +6,7 @@ definitions:
         example: 1
         type: integer
       minor:
-        example: 23
+        example: 24
         type: integer
     type: object
   api.ActiveWalletRequestResponse:
@@ -136,6 +136,8 @@ definitions:
     type: object
   api.BrowserTransactionResponse:
     properties:
+      canReturnUnusedSend:
+        type: boolean
       clientName:
         type: string
       createdAt:
@@ -351,6 +353,7 @@ definitions:
         - browser.approval-link.connection-page
         - browser.approval-link.transaction-page
         - activity.list
+        - browser.transactions.return-unused-send
         items:
           type: string
         type: array
@@ -555,6 +558,7 @@ definitions:
         - recover
         - begin_preparation
         - return_preparation
+        - return_unused_send
         type: string
       callId:
         type: string
@@ -677,7 +681,7 @@ info:
     and transaction lifecycle, browser execution coordination, wallet handoff and
     connection consent.
   title: Wallet Bridge Local API
-  version: "1.23"
+  version: "1.24"
 paths:
   /activity:
     get:
@@ -1921,6 +1925,73 @@ paths:
       - ApprovalLink: []
         ApprovalPage: []
       summary: Acknowledge an interrupted wallet send
+  /browser/transactions/{id}/cancel:
+    post:
+      description: Ends the original request on explicit cancellation before wallet
+        handoff. Accepts an empty body or {}.
+      parameters:
+      - description: Exact local service origin
+        in: header
+        name: Origin
+        required: true
+        type: string
+      - description: Transaction request ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/api.TransactionResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "405":
+          description: Method Not Allowed
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "409":
+          description: Conflict
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "410":
+          description: Gone
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "413":
+          description: Request Entity Too Large
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "415":
+          description: Unsupported Media Type
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/api.ErrorResponse'
+      security:
+      - BrowserCookie: []
+      - ApprovalLink: []
+        ApprovalPage: []
+      summary: Cancel a pending transaction from its review page
   /browser/transactions/{id}/execution:
     get:
       description: Reports the recorded phase without claiming or renewing the execution.
@@ -1980,7 +2051,9 @@ paths:
         as previousId. Begin preparation takes a fresh callId and the preceding call
         ID as previousId, omitted for the first call. Return preparation uses the
         original callId. Reuse IDs on retry. Invoke a wallet preparation only on invoke=true.
-        After a send handoff only heartbeat and interrupt are available here.
+        Only the original live sender may return_unused_send with the original callId
+        after receiving an unused permit. Never return a permit once the wallet send
+        has been invoked.
       parameters:
       - description: Exact local service origin
         in: header

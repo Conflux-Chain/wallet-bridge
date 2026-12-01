@@ -158,9 +158,18 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
         { id: lease.id, previousCallId: lease.lastCall, callId, wallet: review.wallet, account, chainId }, approval);
       let result: { txHash: string } | { errorCode: number } = { errorCode: 0 };
       if (permit.invoke === true && permit.transaction && ownsReview()) {
-        const stillCurrent = await checkWallet();
-        const confirmed = stillCurrent && await changeReview(transaction, { action: 'heartbeat', id: lease.id }, approval).catch(() => undefined);
-        if (confirmed?.phase === 'calling' && stillCurrent?.() && ownsReview()) {
+        const confirmed = await changeReview(transaction, { action: 'heartbeat', id: lease.id }, approval).catch(() => undefined);
+        // Read the provider after the last service round trip. The wallet can
+        // change silently while that request is in flight.
+        const stillCurrent = confirmed?.phase === 'calling' && ownsReview() ? await checkWallet() : undefined;
+        const canInvoke = stillCurrent?.() && ownsReview();
+        if (!canInvoke && review.canReturnUnusedSend && ownsReview()) {
+          const restored = await changeReview(transaction, { action: 'return_unused_send', id: lease.id, callId }, approval);
+          lease.lastCall = callId;
+          setProgress(restored);
+          return '';
+        }
+        if (canInvoke) {
           try {
             const walletResult = invoke(permit.transaction);
             if (approval) onReceipt({ id: transaction, state: 'awaiting_wallet' });

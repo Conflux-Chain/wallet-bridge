@@ -7,6 +7,7 @@ export interface TransactionReview {
   state: 'pending' | 'awaiting_wallet' | 'uncertain' | 'sent' | 'rejected' | 'canceled' | 'expired';
   expiresAt: string;
   handedOffAt?: string;
+  canReturnUnusedSend?: boolean;
   txHash?: string;
   wallet: { kind: 'eip6963' | 'legacy'; name: string; rdns?: string };
   transaction: {
@@ -18,9 +19,9 @@ export interface TransactionReview {
 export class TransactionReadError extends Error {}
 export type TransactionReceipt = Pick<TransactionReview, 'id' | 'state' | 'txHash'>;
 
-export async function rejectTransaction(id: string, approval?: PageApproval): Promise<TransactionReceipt> {
-  const response = await browserRequest('browser/transactions/' + id + '/reject', {}, approval);
-  if (!response.ok) throw new Error('拒绝结果尚未确认');
+export async function finishReview(id: string, decision: 'cancel' | 'reject', approval?: PageApproval): Promise<TransactionReceipt> {
+  const response = await browserRequest('browser/transactions/' + id + '/' + decision, {}, approval);
+  if (!response.ok) throw new Error('操作结果尚未确认');
   return response.json();
 }
 

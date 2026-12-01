@@ -1,6 +1,6 @@
 import { OpenInBrowser } from '../OpenInBrowser';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { readTransaction, rejectTransaction, TransactionReadError, type TransactionReceipt, type TransactionReview } from '../api/transactions';
+import { readTransaction, finishReview, TransactionReadError, type TransactionReceipt, type TransactionReview } from '../api/transactions';
 import { networkLabel, networks } from '../wallet/networks';
 import type { WalletDiscovery } from '../wallet/discovery';
 import { useWalletDiscovery } from '../wallet/useWalletDiscovery';
@@ -42,9 +42,10 @@ function Fee({ label, value, unit }: { label: string; value?: string; unit: stri
   </>}</dd></div>;
 }
 
-function ReviewDetails({ review, execution, blocker, canSend, discovery, rejectAction }: {
+function ReviewDetails({ review, execution, blocker, canSend, discovery, rejectAction, onMismatch }: {
   review: TransactionReview; execution?: ReviewExecution; blocker?: WalletOperation; canSend: boolean; discovery: WalletDiscovery;
   rejectAction?: ReactNode;
+  onMismatch: (mismatch: boolean) => void;
 }) {
   const [actionBar, setActionBar] = useState<HTMLElement | null>(null);
   const [networkField, setNetworkField] = useState<HTMLDivElement | null>(null);
@@ -80,7 +81,7 @@ function ReviewDetails({ review, execution, blocker, canSend, discovery, rejectA
       {execution && !review.handedOffAt && <ExecutionNotice execution={execution} pending={pending} blocked={!!blocker} />}
       {(pending || execution?.sending) && <div hidden={!pending}>
         <TransactionWallet key={execution?.recoveredId} discovery={discovery} review={review} execution={blocker ? undefined : execution}
-          actionBar={canSend && pending ? actionBar : null} networkField={pending ? networkField : null} senderField={pending ? senderField : null} />
+          onMismatch={onMismatch} actionBar={canSend && pending ? actionBar : null} networkField={pending ? networkField : null} senderField={pending ? senderField : null} />
       </div>}
       <details><summary>交易详情</summary>
         <dl className="review-fields technical-fields">
@@ -139,6 +140,8 @@ export function TransactionPage({ id, grant, approval, canReject, canCoordinate,
   const [reconnecting, setReconnecting] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [rejecting, setRejecting] = useState(false);
+  const [walletMismatch, setWalletMismatch] = useState(false);
+  const cancel = review?.canReturnUnusedSend && walletMismatch;
   const [rejectUnconfirmed, setRejectUnconfirmed] = useState(false);
   const [receipt, setReceipt] = useState<TransactionReceipt>();
   const { discovery, wallets } = useWalletDiscovery();
@@ -185,7 +188,7 @@ export function TransactionPage({ id, grant, approval, canReject, canCoordinate,
     setRejecting(true);
     setRejectUnconfirmed(false);
     try {
-      const result = await rejectTransaction(id, approval);
+      const result = await finishReview(id, cancel ? 'cancel' : 'reject', approval);
       if (approval) onReceipt(result);
     } catch {
       setRejectUnconfirmed(true);
@@ -207,7 +210,7 @@ export function TransactionPage({ id, grant, approval, canReject, canCoordinate,
     <header><a className="review-brand" href={approval ? undefined : '/'}><span className="brand-mark" aria-hidden="true">W</span>Wallet Bridge</a>
       {!approval && wallets.length === 0 && <OpenInBrowser />}
     </header>
-    {rejectUnconfirmed && review?.state === 'pending' && <p role="status">请求仍待审批，可以再次拒绝。</p>}
+    {rejectUnconfirmed && review?.state === 'pending' && <p role="status">请求仍待审批，可以再次{cancel ? '取消' : '拒绝'}。</p>}
     {receipt ? <section aria-label="交易结果">
       <h2 role="status">{requestStates[receipt.state]}</h2>
       {receipt.state === 'awaiting_wallet' && <p>{execution.sendInterrupted ?
@@ -219,7 +222,8 @@ export function TransactionPage({ id, grant, approval, canReject, canCoordinate,
       <dl><div><dt>请求 ID</dt><dd><code>{id}</code></dd></div>
         {receipt.txHash && <div><dt>交易 hash</dt><dd><CopyValue value={receipt.txHash} label="交易 hash" /></dd></div>}</dl>
     </section> : error ? <p role="alert">{error}</p> : review ? <ReviewDetails discovery={discovery} review={review} execution={watch ? execution : undefined} blocker={blocker} canSend={canReject && canCoordinate}
-      rejectAction={canReject && !(approval && execution.sending) && <button type="button" className="secondary" aria-label="拒绝这笔交易" disabled={rejecting} onClick={reject}>{rejecting ? '正在拒绝…' : '拒绝'}</button>} /> :
-      <p role="status">{rejectUnconfirmed ? '正在核对拒绝结果…' : '正在读取交易…'}</p>}
+      onMismatch={setWalletMismatch} rejectAction={canReject && !execution.sending && <button type="button" className="secondary"
+        aria-label={cancel ? '取消这笔交易' : '拒绝这笔交易'} disabled={rejecting} onClick={reject}>{cancel ? '取消' : '拒绝'}</button>} /> :
+      <p role="status">{rejectUnconfirmed ? '正在核对操作结果…' : '正在读取交易…'}</p>}
   </main>;
 }

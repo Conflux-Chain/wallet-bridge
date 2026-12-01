@@ -81,7 +81,7 @@ test('fixed wallet reads all authorized accounts and reacts to network, disconne
   expect(calls).toEqual(['fixed/eth_accounts', 'fixed/eth_chainId']);
 });
 
-test('a late identical candidate invalidates the match and the original transaction can still be rejected', async ({ page }) => {
+test('a late identical candidate invalidates the match and the original transaction can still be canceled', async ({ page }) => {
   const id = await createReview(page, '0x47', {});
   await install(page);
   await page.goto('/?transaction=' + id);
@@ -91,8 +91,8 @@ test('a late identical candidate invalidates the match and the original transact
   await expect(page.getByRole('button', { name: '前往钱包确认' })).toHaveCount(0);
   await page.getByRole('button', { name: '重新检测钱包' }).click();
   expect(await page.evaluate(() => window.reviewWallet.calls.some(call => call.startsWith('other/')))).toBe(false);
-  await page.getByRole('button', { name: '拒绝这笔交易' }).click();
-  await expect(page.getByText('用户已拒绝', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '取消这笔交易' }).click();
+  await expect(page.getByText('已取消', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: '钱包状态核对' })).toHaveCount(0);
 });
 
@@ -154,8 +154,8 @@ test('the first wallet action claims the review, a refusal can be retried, and a
   await expect(otherSwitch).toBeEnabled();
   await expect(other.getByRole('button', { name: '前往钱包确认' })).toBeDisabled();
   expect(await other.evaluate(() => window.reviewWallet.calls.filter(call => call.endsWith('/eth_requestAccounts')).length)).toBe(1);
-  await other.getByRole('button', { name: '拒绝这笔交易' }).click();
-  await expect(other.getByText('用户已拒绝', { exact: true })).toBeVisible();
+  await other.getByRole('button', { name: '取消这笔交易' }).click();
+  await expect(other.getByText('已取消', { exact: true })).toBeVisible();
 });
 
 test('a lost preparation permit never opens the wallet and a lost return does not repeat it', async ({ page }) => {

@@ -62,8 +62,8 @@ func scanReview(row *sql.Row) (*app.TransactionReview, error) {
 	return &review, nil
 }
 
-// ApplyTransactionReview coordinates preparation only. Invoke is acknowledged
-// after commit and is never granted on replay or for a transaction send.
+// ApplyTransactionReview coordinates review and can accept an unused send
+// permit. Only GrantTransactionSend can authorize sending a transaction.
 func (s *Store) ApplyTransactionReview(ctx context.Context, ref app.TransactionReviewRef, cmd app.ReviewCommand) (app.ReviewResult, error) {
 	return s.applyTransactionReview(ctx, ref, cmd, time.Now)
 }
@@ -96,6 +96,13 @@ func (s *Store) applyTransactionReview(ctx context.Context, ref app.TransactionR
 	var before app.TransactionReview
 	if current != nil {
 		before = *current
+	}
+	if cmd.Action == app.ReturnUnusedSend {
+		result, err := returnUnusedSend(ctx, tx, ref, cmd.CallID, req, before, now)
+		if err != nil {
+			return app.ReviewResult{}, err
+		}
+		return result, tx.Commit()
 	}
 	result, decision := decideReview(before, ref, cmd, req, now.UTC().Truncate(time.Millisecond))
 	if decision == nil && result.Review != before {
@@ -143,7 +150,7 @@ func validReviewCommand(ref app.TransactionReviewRef, cmd app.ReviewCommand) boo
 		return validID(cmd.PreviousID) && cmd.PreviousID != ref.ID && cmd.CallID == ""
 	case app.BeginPreparationCall:
 		return validID(cmd.CallID) && (cmd.PreviousID == "" || validID(cmd.PreviousID)) && cmd.CallID != cmd.PreviousID
-	case app.ReturnPreparationCall:
+	case app.ReturnPreparationCall, app.ReturnUnusedSend:
 		return validID(cmd.CallID) && cmd.PreviousID == ""
 	case app.ClaimReview, app.HeartbeatReview, app.InterruptReview:
 		return cmd.PreviousID == "" && cmd.CallID == ""

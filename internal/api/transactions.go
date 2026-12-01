@@ -19,6 +19,7 @@ type TransactionRequests interface {
 	ObserveTransactionReview(context.Context, string) (app.TransactionReviewStatus, error)
 	ApplyTransactionReview(context.Context, app.TransactionReviewRef, app.ReviewCommand) (app.ReviewResult, error)
 	RejectTransactionRequest(context.Context, app.TransactionReviewRef) (app.TransactionRequest, error)
+	CancelReviewedTransaction(context.Context, app.TransactionReviewRef) (app.TransactionRequest, error)
 	GrantTransactionSend(context.Context, app.TransactionReviewRef, app.TransactionSendInput) (*app.Transaction, error)
 	RecordTransactionHash(context.Context, app.TransactionSendRef, string) (app.TransactionRequest, error)
 	RecordTransactionError(context.Context, app.TransactionSendRef, int) (app.TransactionRequest, error)
