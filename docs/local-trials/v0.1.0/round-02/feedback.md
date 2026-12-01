@@ -15,7 +15,7 @@
 
 **设计原则。** Bridge UI 的信息层级、按钮用词和操作顺序应参考主流 Web3 DApp 的常见做法，让用过 DApp 的用户能凭已有习惯完成操作。例如，从「连接钱包」进入钱包选择，网络不匹配时就地提供「切换网络」，审阅交易时先展示金额和收发地址，Gas 和原始 data 可按需展开。
 
-用户在本地新开 Codex 对话，输入「wallet_bridge_round02，在 Conflux eSpace 上购买一个 AxCNH」，在连接钱包和交易审阅时提出以下七项意见。本轮反馈收集告一段落，具体交互方案待逐项确认。
+用户在本地新开 Codex 对话，输入「wallet_bridge_round02，在 Conflux eSpace 上购买一个 AxCNH」，在连接钱包和交易审阅时提出以下七项意见。七项反馈均已完成逐项验收。[修复 PR 与验收记录](../../../iterations/08-round-two-feedback/plan.md)
 
 | 编号 | 页面与问题 | 用户期望 |
 | --- | --- | --- |

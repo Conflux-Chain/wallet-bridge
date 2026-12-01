@@ -22,10 +22,10 @@ test('the homepage opens the later transaction without reserving the wallet for 
   expect((await (await page.request.get('/api/v1/status')).json()).activeWalletRequest).toBeUndefined();
 
   await later.click();
-  await expect(page.getByText('固定发送账户可用')).toBeVisible();
+  await expect(page.getByRole('button', { name: '前往钱包确认' })).toBeEnabled();
   await page.evaluate(() => { window.reviewWallet.chain = '0x1'; window.reviewWallet.event('chainChanged'); });
   await page.getByRole('button', { name: /切换到 Conflux eSpace Testnet/ }).click();
-  await expect(page.getByText('网络匹配', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '前往钱包确认' })).toBeEnabled();
   expect((await (await page.request.get('/api/v1/status')).json()).activeWalletRequest).toMatchObject({ kind: 'transaction', id });
   await page.getByRole('button', { name: '拒绝这笔交易' }).click();
   await expect(page.getByText('用户已拒绝', { exact: true })).toBeVisible();

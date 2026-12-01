@@ -47,6 +47,8 @@ function ReviewDetails({ review, execution, blocker, canSend, discovery, rejectA
   rejectAction?: ReactNode;
 }) {
   const [actionBar, setActionBar] = useState<HTMLElement | null>(null);
+  const [networkField, setNetworkField] = useState<HTMLDivElement | null>(null);
+  const [senderField, setSenderField] = useState<HTMLDivElement | null>(null);
   const tx = review.transaction;
   const network = networks.get(tx.chainId);
   const units = BigInt(tx.value).toString();
@@ -69,16 +71,16 @@ function ReviewDetails({ review, execution, blocker, canSend, discovery, rejectA
       <dl className="review-fields">
         {hasData && <div><dt>随交易发送</dt><dd><strong className="review-amount">{amount} {unit}</strong><small>网络费另计</small></dd></div>}
         {!hasData && <div><dt>收款地址</dt><dd><CopyValue value={tx.to} label="收款地址" /></dd></div>}
-        <div><dt>网络</dt><dd>{networkLabel(tx.chainId)}</dd></div>
+        <div><dt>网络</dt><dd>{networkLabel(tx.chainId)}<div ref={setNetworkField} /></dd></div>
         <div><dt>钱包</dt><dd><bdi>{review.wallet.name}</bdi></dd></div>
-        <div><dt>发送地址</dt><dd><CopyValue value={tx.from} label="发送地址" /></dd></div>
+        <div><dt>发送地址</dt><dd><CopyValue value={tx.from} label="发送地址" /><div ref={setSenderField} /></dd></div>
         {hasData && <div><dt>目标地址</dt><dd><CopyValue value={tx.to} label="目标地址" /></dd></div>}
       </dl>
       {blocker && pending && <WalletOperationNotice operation={blocker} />}
       {execution && !review.handedOffAt && <ExecutionNotice execution={execution} pending={pending} blocked={!!blocker} />}
       {(pending || execution?.sending) && <div hidden={!pending}>
         <TransactionWallet key={execution?.recoveredId} discovery={discovery} review={review} execution={blocker ? undefined : execution}
-          actionBar={canSend && pending ? actionBar : null} />
+          actionBar={canSend && pending ? actionBar : null} networkField={pending ? networkField : null} senderField={pending ? senderField : null} />
       </div>}
       <details><summary>交易详情</summary>
         <dl className="review-fields technical-fields">
