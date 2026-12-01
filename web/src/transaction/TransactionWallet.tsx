@@ -3,8 +3,36 @@ import { createPortal } from 'react-dom';
 import type { TransactionReview } from '../api/transactions';
 import type { WalletDiscovery, DiscoveredWallet } from '../wallet/discovery';
 import { networkLabel } from '../wallet/networks';
-import { walletState } from '../wallet/state';
+import { walletAccounts, walletChain, walletState } from '../wallet/state';
 import type { ReviewExecution } from './useReviewExecution';
+
+type WalletReading = Partial<Awaited<ReturnType<typeof walletState>>>;
+
+// Account ordering is wallet-specific. MetaMask's injected provider returns
+// the most recently used permitted account first for this origin.
+function siteAccount(wallet: DiscoveredWallet, accounts: string[]) {
+  if (wallet.info?.rdns === 'io.metamask') return accounts[0];
+  try {
+    const selected = wallet.provider.selectedAddress;
+    if (typeof selected === 'string' && selected.length) {
+      const address = selected.toLowerCase();
+      return accounts.includes(address) ? address : undefined;
+    }
+  } catch { /* Some providers do not expose their selection. */ }
+  return accounts.length === 1 ? accounts[0] : undefined;
+}
+
+// Bound read-only RPCs. A wallet confirmation or a switch popup has its own lifecycle.
+async function readWithTimeout<T>(request: Promise<T>): Promise<T> {
+  let timer: number | undefined;
+  try {
+    return await Promise.race([request, new Promise<never>((_, reject) => {
+      timer = window.setTimeout(() => reject(new Error('钱包读取超时')), 3000);
+    })]);
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
 
 function matchingWallets(discovery: WalletDiscovery, binding: TransactionReview['wallet']) {
   const { wallets, injectedProvider } = discovery.getSnapshot();
@@ -49,7 +77,7 @@ function WalletReadings({ wallet, review, discovery, execution, actionBar, netwo
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [confirmed, setConfirmed] = useState(!!wallet.info);
   const [attempt, setAttempt] = useState(0);
-  const [reading, setReading] = useState<Awaited<ReturnType<typeof walletState>>>();
+  const [reading, setReading] = useState<WalletReading>();
   const [message, setMessage] = useState('正在读取钱包状态…');
   const { kind, name, rdns } = review.wallet;
   const canPoll = useEffectEvent(() => review.state === 'pending' && !execution?.busy && document.visibilityState === 'visible');
@@ -77,17 +105,14 @@ function WalletReadings({ wallet, review, discovery, execution, actionBar, netwo
       const version = ++revision;
       const fresh = () => active && version === revision && stamp === generation.current && current() && (!quiet || canPoll());
       readingNow = true;
-      try {
-        const next = await walletState(provider);
-        if (fresh()) setReading(next);
-      } catch {
-        if (fresh()) {
-          setReading(undefined);
-          setMessage('暂时无法读取钱包状态，正在重新连接…');
-        }
-      } finally {
-        if (version === revision) readingNow = false;
+      async function update<K extends keyof WalletReading>(field: K, request: Promise<WalletReading[K]>) {
+        const value = await readWithTimeout(request).catch(() => undefined);
+        if (!fresh()) return;
+        setReading(previous => ({ ...previous, [field]: value }));
+        if (value === undefined) setMessage('暂时无法读取钱包状态，正在重新连接…');
       }
+      await Promise.all([update('accounts', walletAccounts(provider)), update('chain', walletChain(provider))]);
+      if (version === revision) readingNow = false;
     }
     const refresh = () => { void read(false); };
     const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
@@ -133,9 +158,11 @@ function WalletReadings({ wallet, review, discovery, execution, actionBar, netwo
 
   const tx = review.transaction;
   const networkMatches = reading?.chain === tx.chainId;
-  const accountMatches = reading?.accounts.includes(tx.from.toLowerCase());
+  const activeAccount = reading?.accounts && siteAccount(wallet, reading.accounts);
+  const accountMatches = reading?.accounts && activeAccount === tx.from.toLowerCase();
   useEffect(() => {
-    if (reading) onMismatch(!networkMatches || !accountMatches);
+    if ((reading?.chain && !networkMatches) || accountMatches === false) onMismatch(true);
+    else if (networkMatches && accountMatches) onMismatch(false);
   }, [reading, networkMatches, accountMatches, onMismatch]);
   if (!confirmed) return <>
     <p>请核实当前浏览器注入的是建立 Session 时使用的钱包。</p>
@@ -150,13 +177,13 @@ function WalletReadings({ wallet, review, discovery, execution, actionBar, netwo
     if (!isFixedWallet()) return;
     const version = ++generation.current;
     try {
-      const next = await walletState(wallet.provider);
+      const next = await readWithTimeout(walletState(wallet.provider));
       const stillCurrent = () => isFixedWallet() && version === generation.current;
       if (!stillCurrent()) return;
       setReading(next);
-      if (next.accounts.includes(tx.from.toLowerCase()) && next.chain === tx.chainId) return stillCurrent;
+      if (siteAccount(wallet, next.accounts) === tx.from.toLowerCase() && next.chain === tx.chainId) return stillCurrent;
     } catch {
-      if (mounted.current) { setReading(undefined); setMessage('暂时无法读取钱包状态，正在重新连接…'); }
+      if (mounted.current && generation.current === version) { setReading(undefined); setMessage('暂时无法读取钱包状态，正在重新连接…'); }
     }
   }
   function prepare(method: 'eth_requestAccounts' | 'wallet_switchEthereumChain') {
@@ -175,16 +202,18 @@ function WalletReadings({ wallet, review, discovery, execution, actionBar, netwo
     });
   }
   return <>
-    {!reading && <p aria-live="polite">{message}</p>}
-    {reading && !networkMatches && networkField && createPortal(<div className="wallet-correction" aria-label="网络纠正" role="group">
+    {(!reading?.chain || !reading.accounts) && <p aria-live="polite">{message}</p>}
+    {reading?.chain && !networkMatches && networkField && createPortal(<div className="wallet-correction" aria-label="网络纠正" role="group">
       <p>钱包当前网络为 {networkLabel(reading.chain)}</p>
       {execution && <button type="button" className="secondary" disabled={!execution.available}
         onClick={() => prepare('wallet_switchEthereumChain')}>切换到 {networkLabel(tx.chainId)}</button>}
     </div>, networkField)}
-    {reading && !accountMatches && senderField && createPortal(<div className="wallet-correction" aria-label="账户纠正" role="group">
+    {reading?.accounts && !accountMatches && senderField && createPortal(<div className="wallet-correction" aria-label="账户纠正" role="group">
       {reading.accounts.length ? <>
-        <p>请在钱包中切换或授权上方的发送地址。</p>
-        <p>钱包已授权账户</p>{reading.accounts.map(account => <code key={account}>{account}</code>)}
+        {activeAccount ? <>
+          <p>请在钱包中切换或授权上方的发送地址。</p>
+          <p>钱包当前用于本站的账户</p><code>{activeAccount}</code>
+        </> : <p>无法确认本站当前账户。请在钱包的站点连接设置中只保留上方的发送地址。</p>}
       </> : <>
         <p>钱包尚未授权访问账户。</p>
         {execution && <button type="button" className="secondary" disabled={!execution.available}

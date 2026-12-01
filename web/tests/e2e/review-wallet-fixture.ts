@@ -3,6 +3,7 @@ import { account, to } from './transaction-fixture';
 
 interface WalletFixture {
   accounts: string[];
+  selectedAddress?: string | null;
   chain: string;
   calls: string[];
   event(name: string): void;
@@ -17,8 +18,8 @@ interface WalletFixture {
 }
 declare global { interface Window { reviewWallet: WalletFixture } }
 
-export async function install(page: Page, legacy = false) {
-  await page.addInitScript(({ account, to, legacy }) => {
+export async function install(page: Page, legacy = false, info = { name: '测试钱包', rdns: 'test.wallet' }) {
+  await page.addInitScript(({ account, to, legacy, info }) => {
     const events = new EventTarget();
     let delayed = false;
     let finish = () => {};
@@ -27,7 +28,7 @@ export async function install(page: Page, legacy = false) {
     const fixture: WalletFixture = {
       accounts: [to, account], chain: '0x047', calls: [],
       event: name => events.dispatchEvent(new Event(name)),
-      duplicate: () => announce('测试钱包', 'test.wallet', other),
+      duplicate: () => announce(info.name, info.rdns, other),
       replaceLegacy: () => { Object.defineProperty(window, 'ethereum', { configurable: true, value: other }); },
       delayAccountRead: () => { delayed = true; },
       finishAccountRead: () => finish(),
@@ -36,6 +37,7 @@ export async function install(page: Page, legacy = false) {
     };
     function makeProvider(label: string) {
       return {
+        get selectedAddress() { return fixture.selectedAddress === undefined ? fixture.accounts.at(-1) : fixture.selectedAddress; },
         on: (name: string, fn: EventListener) => events.addEventListener(name, fn),
         removeListener: (name: string, fn: EventListener) => events.removeEventListener(name, fn),
         request: async ({ method, params }: { method: string; params?: { chainId: string }[] }) => {
@@ -74,8 +76,8 @@ export async function install(page: Page, legacy = false) {
     if (legacy) Object.defineProperty(window, 'ethereum', { configurable: true, value: provider });
     else window.addEventListener('eip6963:requestProvider', () => {
       announce('测试钱包', 'other.wallet', unrelated);
-      announce('测试钱包', 'test.wallet', provider);
+      announce(info.name, info.rdns, provider);
     });
     window.reviewWallet = fixture;
-  }, { account, to, legacy });
+  }, { account, to, legacy, info });
 }
