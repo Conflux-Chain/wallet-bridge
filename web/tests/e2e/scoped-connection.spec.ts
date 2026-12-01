@@ -52,7 +52,7 @@ test('a fresh wallet browser receives the same connection and confirms only once
     await wallet.getByRole('radio').check();
     await wallet.getByRole('button', { name: '读取账户和网络' }).click();
     await wallet.getByRole('button', { name: '授权访问账户' }).click();
-    await wallet.getByRole('button', { name: '切换到 0x47' }).click();
+    await wallet.getByRole('button', { name: '切换到 Conflux eSpace Testnet（71）' }).click();
     await wallet.getByRole('combobox').selectOption(account);
     await expect(page.getByRole('button', { name: '复制完整链接' })).toBeVisible();
     await wallet.getByRole('button', { name: '同意连接' }).click();

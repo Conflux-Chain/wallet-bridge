@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { TransactionReview } from '../api/transactions';
 import type { WalletDiscovery, DiscoveredWallet } from '../wallet/discovery';
-import { networks } from '../wallet/networks';
+import { networkLabel } from '../wallet/networks';
 import { walletState } from '../wallet/state';
 import type { ReviewExecution } from './useReviewExecution';
 
@@ -25,10 +25,6 @@ export function TransactionWallet({ review, execution, canSend, discovery }: {
         <button type="button" className="secondary" onClick={discovery.refresh}>重新检测钱包</button>
       </>}
   </section>;
-}
-
-function networkLabel(chain: string) {
-  return [networks.get(chain)?.name, chain].filter(Boolean).join(' · ');
 }
 
 function WalletReadings({ wallet, review, discovery, execution, canSend }: {

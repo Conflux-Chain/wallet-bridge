@@ -18,7 +18,7 @@ test('review exact amount, addresses, fees and full data', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '交易审阅' })).toBeVisible();
   await expect(page.locator('.review-amount')).toHaveText('1.250000000000000001CFX');
   await expect(page.getByText('1250000000000000001 最小单位')).toBeVisible();
-  await expect(page.getByText('chainId 71 · 0x47')).toBeVisible();
+  await expect(page.getByText('Conflux eSpace Testnet（71）', { exact: true })).toBeVisible();
   await expect(page.getByText('测试钱包', { exact: true })).toBeVisible();
   await expect(page.getByText('示例 CLI', { exact: true })).toBeVisible();
   await expect(page.getByText('在测试网上调用合约，并附带原生币。')).toBeVisible();
@@ -94,7 +94,7 @@ test('unknown chain, omitted intent and wallet-estimated fees', async ({ page })
   await page.goto('/?transaction=' + id + '&value=123&clientName=forged');
   await expect(page.getByText('调用方未提供说明')).toBeVisible();
   await expect(page.locator('.review-amount')).toHaveText('0最小单位');
-  await expect(page.getByText(/chainId 1193046 · 0x123456/)).toBeVisible();
+  await expect(page.getByText('网络 ID 1193046', { exact: true })).toBeVisible();
   await expect(page.getByText('由钱包估算', { exact: true })).toHaveCount(2);
   await expect(page.getByText('forged')).toHaveCount(0);
   await page.goto('/?transaction=' + id + '&connection=' + id);

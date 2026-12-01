@@ -16,6 +16,7 @@ test('an authorized user can find requests, refresh their outcomes and open the 
   const transaction = rows.filter({ has: page.getByRole('link', { name: '交易 · WorkBuddy' }) });
   const connection = rows.filter({ has: page.getByRole('link', { name: '连接 · Codex' }) });
   await expect(transaction).toContainText('待审批');
+  await expect(transaction).toContainText('Conflux eSpace Testnet（71）');
   await expect(rows.getByRole('button', { name: '从活动列表移除' })).toHaveCount(0);
   await expect(transaction).toContainText(sessionId);
   await expect(connection.getByRole('link')).toHaveAttribute('href', '/?connection=' + id);

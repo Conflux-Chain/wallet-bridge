@@ -14,10 +14,10 @@ test('the homepage opens the later transaction without reserving the wallet for 
   const rows = list.getByRole('listitem').filter({ hasText: id });
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0).getByRole('link', { name: '审阅连接 · Codex' })).toHaveAttribute('href', '/?connection=' + id);
-  await expect(rows.nth(0)).toContainText('Ethereum Mainnet · 0x1');
+  await expect(rows.nth(0)).toContainText('Ethereum Mainnet（1）');
   const later = rows.nth(1).getByRole('link', { name: '审阅交易 · WorkBuddy' });
   await expect(later).toHaveAttribute('href', '/?transaction=' + id);
-  await expect(rows.nth(1)).toContainText('Conflux eSpace Testnet · 0x47');
+  await expect(rows.nth(1)).toContainText('Conflux eSpace Testnet（71）');
   expect(await page.evaluate(() => window.reviewWallet.calls)).toEqual([]);
   expect((await (await page.request.get('/api/v1/status')).json()).activeWalletRequest).toBeUndefined();
 

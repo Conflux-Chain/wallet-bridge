@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { browserRequest, type BrowserStatus } from './api/browser';
-import { networks } from './wallet/networks';
+import { networkLabel } from './wallet/networks';
 
 interface PendingRequest {
   kind: 'connection' | 'transaction';
@@ -48,11 +48,10 @@ export function PendingRequests({ status, onUnauthorized }: { status: BrowserSta
     {requests === 'error' && <p>暂时无法读取列表。请点击「重新检查」重试。</p>}
     {Array.isArray(requests) && (requests.length === 0 ? <p>当前没有待审批请求。</p> : <ol>
       {requests.map(row => {
-        const network = networks.get(row.chainId);
         const kind = row.kind === 'connection' ? '连接' : '交易';
         return <li key={row.kind + row.id}>
           <a href={`/?${row.kind}=${row.id}`}>审阅{kind} · {row.clientName}</a>
-          <span>{network && network.name + ' · '}{row.chainId}</span>
+          <span>{networkLabel(row.chainId)}</span>
           <span>请求 ID <code>{row.id}</code></span>
           <span>创建于 <time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleTimeString()}</time>
             {' · 到期于 '}<time dateTime={row.expiresAt}>{new Date(row.expiresAt).toLocaleTimeString()}</time></span>
