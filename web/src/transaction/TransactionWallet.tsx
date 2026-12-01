@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { TransactionReview } from '../api/transactions';
 import type { WalletDiscovery, DiscoveredWallet } from '../wallet/discovery';
 import { networkLabel } from '../wallet/networks';
@@ -38,71 +38,88 @@ function WalletReadings({ wallet, review, discovery, execution, canSend }: {
   const [reading, setReading] = useState<Awaited<ReturnType<typeof walletState>>>();
   const [message, setMessage] = useState('正在读取钱包状态…');
   const { kind, name, rdns } = review.wallet;
+  const canPoll = useEffectEvent(() => review.state === 'pending' && !execution?.busy && document.visibilityState === 'visible');
   useEffect(() => {
     if (!confirmed) return;
     let revision = 0;
+    let readingNow = false;
     let active = true;
     const { provider } = wallet;
     const current = () => {
       const matches = matchingWallets(discovery, { kind, name, rdns });
       return matches.length === 1 && matches[0] === wallet;
     };
-    async function refresh() {
+    async function read(quiet: boolean) {
       if (!active) return;
-      generation.current++;
-      const version = ++revision;
-      setReading(undefined);
-      setMessage('正在读取钱包状态…');
+      if (quiet && (readingNow || !canPoll())) return;
+      if (!quiet) {
+        generation.current++;
+        setReading(undefined);
+        setMessage('正在读取钱包状态…');
+      }
+      if (kind === 'legacy') discovery.refresh();
       if (!current()) return;
+      const stamp = generation.current;
+      const version = ++revision;
+      const fresh = () => active && version === revision && stamp === generation.current && current() && (!quiet || canPoll());
+      readingNow = true;
       try {
         const next = await walletState(provider);
-        if (version === revision && current()) setReading(next);
+        if (fresh()) setReading(next);
       } catch {
-        if (version === revision) setMessage('无法读取钱包状态，请检查钱包后重新核对。');
+        if (fresh()) {
+          setReading(undefined);
+          setMessage('暂时无法读取钱包状态，正在重新连接…');
+        }
+      } finally {
+        if (version === revision) readingNow = false;
       }
     }
+    const refresh = () => { void read(false); };
+    const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
     function disconnect() {
       if (!active) return;
       generation.current++;
       ++revision;
+      readingNow = false;
       setReading(undefined);
-      setMessage('钱包已断开，请恢复连接后重新核对。');
+      setMessage('钱包已断开，正在等待钱包恢复连接…');
     }
     const listeners: [string, () => void][] = [
       ['accountsChanged', refresh], ['chainChanged', refresh], ['connect', refresh], ['disconnect', disconnect],
     ];
     const subscribed: typeof listeners = [];
+    let timer: number;
     try {
       for (const listener of listeners) {
         provider.on(...listener);
         subscribed.push(listener);
       }
       window.addEventListener('focus', refresh);
-      void refresh();
+      document.addEventListener('visibilitychange', onVisible);
+      timer = window.setInterval(() => void read(true), 3500);
+      refresh();
     } catch {
       active = false;
       ++revision;
       setReading(undefined);
-      setMessage('无法订阅钱包状态，请检查钱包后重新核对。');
+      setMessage('无法订阅钱包状态，请确认钱包扩展已启用后刷新页面。');
     }
     return () => {
       active = false;
       ++revision;
       window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.clearInterval(timer);
       for (const listener of subscribed) {
         try { provider.removeListener(...listener); } catch { /* The extension may have disconnected. */ }
       }
     };
   }, [confirmed, attempt, wallet, discovery, kind, name, rdns]);
 
-  function check() {
-    discovery.refresh();
-    setConfirmed(true);
-    setAttempt(n => n + 1);
-  }
   if (!confirmed) return <>
     <p>请核实当前浏览器注入的是建立 Session 时使用的钱包。</p>
-    <button type="button" className="secondary" onClick={check}>使用当前注入钱包</button>
+    <button type="button" className="secondary" onClick={() => { discovery.refresh(); setConfirmed(true); }}>使用当前注入钱包</button>
   </>;
   const tx = review.transaction;
   function isFixedWallet() {
@@ -112,7 +129,7 @@ function WalletReadings({ wallet, review, discovery, execution, canSend }: {
   }
   async function checkForSend() {
     if (!isFixedWallet()) return;
-    const version = generation.current;
+    const version = ++generation.current;
     try {
       const next = await walletState(wallet.provider);
       const stillCurrent = () => isFixedWallet() && version === generation.current;
@@ -120,7 +137,7 @@ function WalletReadings({ wallet, review, discovery, execution, canSend }: {
       setReading(next);
       if (next.accounts.includes(tx.from.toLowerCase()) && next.chain === tx.chainId) return stillCurrent;
     } catch {
-      if (mounted.current) { setReading(undefined); setMessage('无法读取钱包状态，请重新核对。'); }
+      if (mounted.current) { setReading(undefined); setMessage('暂时无法读取钱包状态，正在重新连接…'); }
     }
   }
   function prepare(method: 'eth_requestAccounts' | 'wallet_switchEthereumChain') {
@@ -132,7 +149,7 @@ function WalletReadings({ wallet, review, discovery, execution, canSend }: {
       } catch (error) {
         if ((error as { code?: number } | null)?.code === 4001)
           return '已在钱包中拒绝此次操作。交易仍可在原期限内重试或拒绝。';
-        return method === 'wallet_switchEthereumChain' ? '切链未完成，请在钱包中选择目标网络后重新核对。' : '授权未完成，请检查钱包的站点授权后重新核对。';
+        return method === 'wallet_switchEthereumChain' ? '切链未完成，请在钱包中选择目标网络。' : '授权未完成，请在钱包中检查站点的账户授权。';
       } finally {
         if (mounted.current) setAttempt(n => n + 1);
       }
@@ -152,10 +169,9 @@ function WalletReadings({ wallet, review, discovery, execution, canSend }: {
       {reading.accounts.length === 0 && <button type="button" disabled={!execution.available} onClick={() => prepare('eth_requestAccounts')}>授权访问账户</button>}
       {reading.chain !== tx.chainId && <button type="button" disabled={!execution.available} onClick={() => prepare('wallet_switchEthereumChain')}>切换到 {networkLabel(tx.chainId)}</button>}
     </div>}
-    <div className="actions"><button type="button" className="secondary" onClick={check}>重新核对钱包</button>
-    {canSend && <button type="button" disabled={!execution?.available || reading?.chain !== tx.chainId ||
+    {canSend && <div className="actions"><button type="button" disabled={!execution?.available || reading?.chain !== tx.chainId ||
       !reading.accounts.includes(tx.from.toLowerCase())}
       onClick={() => void execution?.send(review, checkForSend,
-        payload => wallet.provider.request({ method: 'eth_sendTransaction', params: [payload] }))}>在钱包中确认并发送</button>}</div>
+        payload => wallet.provider.request({ method: 'eth_sendTransaction', params: [payload] }))}>在钱包中确认并发送</button></div>}
   </>;
 }

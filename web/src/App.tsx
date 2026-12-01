@@ -55,11 +55,14 @@ export function App({ initial }: { initial: Promise<View> }) {
   const transactions = params.getAll('transaction');
   const managementConnection = !transactions.length && connection !== null && /^[0-9a-f]{32}$/.test(connection) &&
     (view.kind === 'authorized' || view.kind === 'unavailable');
+  const managementTransaction = connection === null && transactions.length === 1 && /^[0-9a-f]{32}$/.test(transactions[0]) &&
+    (view.kind === 'authorized' || view.kind === 'unavailable');
+  const reviewPage = managementConnection || managementTransaction;
   const expiresAt = view.kind === 'authorized' ? view.status.browser.expiresAt : undefined;
   useEffect(() => {
-    if (!expiresAt && !managementConnection) return;
+    if (!expiresAt && !reviewPage) return;
     const refresh = () => { if (document.visibilityState === 'visible') void perform(checkStatus); };
-    const interval = window.setInterval(refresh, managementConnection ? 3500 : 10_000);
+    const interval = window.setInterval(refresh, reviewPage ? 3500 : 10_000);
     const expiration = expiresAt && window.setTimeout(refresh, Math.min(2_147_483_647, Math.max(0, Date.parse(expiresAt) - Date.now())));
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', refresh);
@@ -69,7 +72,7 @@ export function App({ initial }: { initial: Promise<View> }) {
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [expiresAt, managementConnection, perform]);
+  }, [expiresAt, reviewPage, perform]);
 
   if (view.kind === 'invalid-approval') {
     return <main><h1>审批链接无效</h1><p>请从发起请求的工具重新复制完整审批链接。</p></main>;
@@ -88,16 +91,17 @@ export function App({ initial }: { initial: Promise<View> }) {
     return <ConnectionPage key={connection} id={connection} statusUnavailable={!authorized}
       operation={authorized ? view.status.activeWalletRequest : undefined} refreshStatus={() => perform(checkStatus)} />;
   }
-  if (authorized && transactions.length) {
-    const id = transactions[0];
-    if (connection !== null || transactions.length !== 1 || !/^[0-9a-f]{32}$/.test(id)) {
-      return <main><h1>交易链接无效</h1><p>请从调用方重新打开交易请求链接。</p></main>;
-    }
-    if (!view.status.info.capabilities.includes('browser.transactions.read')) {
+  if (managementTransaction) {
+    const status = authorized ? view.status : undefined;
+    if (status && !status.info.capabilities.includes('browser.transactions.read')) {
       return <main><h1>当前服务不支持交易审阅</h1><p>请使用支持交易读取的 Wallet Bridge 服务打开原链接。</p></main>;
     }
-    return <TransactionPage key={id} id={id} grant={view.status.browser.id} canReject={view.status.info.capabilities.includes('browser.transactions.decisions')}
-      canCoordinate={view.status.info.capabilities.includes('browser.transactions.coordination')} operation={view.status.activeWalletRequest} />;
+    return <TransactionPage key={transactions[0]} id={transactions[0]} grant={status?.browser.id} statusUnavailable={!authorized}
+      canReject={!!status?.info.capabilities.includes('browser.transactions.decisions')}
+      canCoordinate={!!status?.info.capabilities.includes('browser.transactions.coordination')} operation={status?.activeWalletRequest} />;
+  }
+  if (authorized && transactions.length) {
+    return <main><h1>交易链接无效</h1><p>请从调用方重新打开交易请求链接。</p></main>;
   }
   if (authorized && connection !== null) {
     return <main><h1>连接链接无效</h1><p>请从调用方重新打开请求链接。</p></main>;
