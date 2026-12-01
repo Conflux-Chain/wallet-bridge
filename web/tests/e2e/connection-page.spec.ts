@@ -156,8 +156,15 @@ test('opening the selector is passive and a single account becoming multiple req
   await page.getByRole('button', {name: '连接钱包'}).click();
   const dialog = page.getByRole('dialog', {name: '选择钱包'});
   await expect(dialog.getByRole('button', {name: /test\.wallet/})).toBeVisible();
+  const open = page.getByRole('button', {name: '连接钱包'});
+  await dialog.getByRole('button', {name: '关闭钱包选择'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
+  await open.press('Enter');
+  await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
   expect(await page.evaluate(() => window.reviewWallet.calls)).toEqual([]);
   await page.evaluate(address => { window.reviewWallet.accounts = [address]; }, first);
   await page.getByRole('button', {name: '连接钱包'}).click();
