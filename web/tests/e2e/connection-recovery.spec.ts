@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { authorize, connectionClient } from './bridge';
+import { authorize, cli, connectionClient } from './bridge';
+import { install } from './review-wallet-fixture';
 
 declare global {
   interface Window { countWalletPrompt(): Promise<void>; }
@@ -73,7 +74,7 @@ test('waiting tab finds the closed owner and explicitly resumes the pending requ
   expect((await connectionClient('connections/' + a)).state).toBe('pending');
   await recovered.getByRole('button', { name: '拒绝本次连接' }).click();
   await expect(recovered.getByRole('heading', { name: '已拒绝本次连接' })).toBeVisible();
-  await waiting.getByRole('button', { name: '重新检查请求' }).click();
+  await waiting.bringToFront();
   await expect(waiting.getByRole('button', { name: '拒绝本次连接' })).toBeEnabled();
   expect((await connectionClient('connections/' + b)).state).toBe('pending');
 });
@@ -95,4 +96,52 @@ test('management page finds a canceled request and the late wallet result leaves
   await expect(home.getByRole('link', { name: /查看占用钱包的请求/ })).toHaveCount(0);
   expect(await connectionClient('connections/' + a)).toMatchObject({ state: 'canceled' });
   expect(wallet.count()).toBe(1);
+});
+
+test('both connection links recover from a stopped service and observe cancellation', async ({ context, page }) => {
+  const id = await createRequest('自动恢复测试');
+  const { url } = await connectionClient('control/approval-links', { kind: 'connection', id });
+  const management = await context.newPage();
+  for (const tab of [page, management]) await install(tab);
+  await authorize(management);
+  await expect(management.getByRole('status')).toHaveText('浏览器已授权');
+  await management.goto('/?connection=' + id);
+  await page.goto(url);
+  for (const tab of [page, management]) await expect(tab.getByRole('button', {name: '连接钱包'})).toBeEnabled();
+  const stopped = JSON.parse(await cli(['service', 'stop', '--json']));
+  expect(stopped.state).toBe('stopped');
+  try {
+    for (const tab of [page, management]) {
+      await expect(tab.getByRole('status')).toHaveText('正在重新连接…');
+      await expect(tab.getByRole('button')).toHaveCount(0);
+    }
+  } finally {
+    await cli(['service', 'ensure', '--json']);
+  }
+  for (const tab of [page, management]) {
+    await expect(tab.getByText('自动恢复测试', {exact:true})).toBeVisible();
+    await expect(tab.getByRole('button', {name:'重新检查请求'})).toHaveCount(0);
+    expect(await tab.evaluate(() => window.reviewWallet.calls)).toEqual([]);
+  }
+  await connectionClient('connections/' + id + '/cancel', {});
+  await expect(management.getByRole('heading', {name:'调用方已取消连接'})).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('本次连接已结束或已到期');
+});
+
+test('a scoped connection automatically becomes available when the occupied wallet is released', async ({ context, page }) => {
+  const ownerId = await createRequest('其他请求');
+  const waitingId = await createRequest('等候连接');
+  const wallet = await waitInWallet(context, page, ownerId);
+  const { url } = await connectionClient('control/approval-links', { kind: 'connection', id: waitingId });
+  const waiting = await context.newPage();
+  await waiting.goto(url);
+  await expect(waiting.getByText('钱包正在处理其他请求，结束后可继续连接。')).toBeVisible();
+  await expect(waiting.getByRole('button', {name:'连接钱包'})).toHaveCount(0);
+  const returned = page.waitForResponse(r => r.url().endsWith('/execution/return'));
+  await page.evaluate(() => window.dispatchEvent(new Event('settle-wallet')));
+  await returned;
+  await page.getByRole('button', {name:'拒绝本次连接'}).click();
+  await expect(waiting.getByRole('button', {name:'连接钱包'})).toBeEnabled();
+  expect(wallet.count()).toBe(1);
+  expect((await connectionClient('connections/' + waitingId)).state).toBe('pending');
 });

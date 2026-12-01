@@ -11,6 +11,7 @@ import { walletState } from '../wallet/state';
 import { networkLabel } from '../wallet/networks';
 
 const terminal = { succeeded: '已同意连接', rejected: '已拒绝本次连接', canceled: '调用方已取消连接', expired: '连接请求已到期' };
+const reconnecting = '正在重新连接…';
 
 function errorMessage(error: unknown) {
   if (error instanceof ConnectionError) {
@@ -24,22 +25,23 @@ function errorMessage(error: unknown) {
       approval_unavailable: '本次连接已结束或已到期。请回到发起方查看结果。',
       invalid_approval_link: '审批链接无效，请从发起方重新复制完整链接。',
     };
-    return messages[error.code] ?? '服务未能完成操作，请重新检查请求。';
+    return messages[error.code] ?? '服务未能完成本次操作。';
   }
   const code = (error as { code?: number } | null)?.code;
   if (code === 4001) return '已在钱包中拒绝。请求仍在原期限内，可重试或拒绝本次连接。';
   if (code === 4902 || code === 4200 || code === -32601) return '钱包无法自动切换，请在钱包内选择目标网络，再回到此页面。';
-  return '暂时无法确认结果。请检查钱包和本机服务，再重新读取进度。';
+  return '暂时无法确认结果，请检查钱包和本机服务。';
 }
 
 interface ConnectionPageProps {
   id: string;
   approval?: PageApproval;
   operation?: WalletOperation;
+  statusUnavailable?: boolean;
   refreshStatus?: () => Promise<void>;
 }
 
-export function ConnectionPage({ id, approval, operation, refreshStatus }: ConnectionPageProps) {
+export function ConnectionPage({ id, approval, operation, statusUnavailable, refreshStatus }: ConnectionPageProps) {
   const call = useMemo(() => connectionAPI(id, approval), [id, approval]);
   const { discovery, wallets, selectedId } = useWalletDiscovery();
   const wallet = wallets.find((item) => item.id === selectedId);
@@ -49,6 +51,7 @@ export function ConnectionPage({ id, approval, operation, refreshStatus }: Conne
   const [manualAccount, setManualAccount] = useState('');
   const account = snapshot?.accounts.length === 1 ? snapshot.accounts[0] : manualAccount;
   const [message, setMessage] = useState('');
+  const [readError, setReadError] = useState('');
   const [busy, setBusy] = useState(false);
   const op = useRef(false);
   const live = useRef(false);
@@ -68,26 +71,37 @@ export function ConnectionPage({ id, approval, operation, refreshStatus }: Conne
         throw error;
       });
       if (live.current && stamp === generation.current) {
+        setReadError('');
         setRequest(next);
         setExecution(current);
         if (next.state !== 'pending') own.current = '';
       }
     } catch (error) {
       if (live.current && stamp === generation.current) {
-        if (approval && error instanceof ConnectionError && ['approval_unavailable', 'invalid_approval_link'].includes(error.code)) {
+        if (!(error instanceof ConnectionError) || (error.status ?? 0) >= 500) {
+          setReadError(reconnecting);
+          return;
+        }
+        if (approval && ['approval_unavailable', 'invalid_approval_link'].includes(error.code)) {
           approvalEnded.current = true;
           own.current = '';
         }
         setRequest(undefined);
-        setMessage(errorMessage(error));
+        setExecution(undefined);
+        setReadError(errorMessage(error));
       }
     }
   }, [call, approval]);
 
   useEffect(() => {
     live.current = true;
-    void refresh();
-    const poll = window.setInterval(refresh, 3500);
+    let stopped = false;
+    let timer: number;
+    async function poll() {
+      await refresh();
+      if (!stopped && !approvalEnded.current) timer = window.setTimeout(poll, 3500);
+    }
+    void poll();
     const heartbeat = window.setInterval(() => {
       if (own.current) void call('/execution/heartbeat', { id: own.current }).catch(() => void refresh());
     }, 10000);
@@ -100,7 +114,8 @@ export function ConnectionPage({ id, approval, operation, refreshStatus }: Conne
     window.addEventListener('pageshow', restore);
     return () => {
       leave();
-      window.clearInterval(poll);
+      stopped = true;
+      window.clearTimeout(timer);
       window.clearInterval(heartbeat);
       window.removeEventListener('pagehide', leave);
       window.removeEventListener('pageshow', restore);
@@ -162,7 +177,7 @@ export function ConnectionPage({ id, approval, operation, refreshStatus }: Conne
         if (error instanceof ConnectionError && error.code === 'wallet_busy') {
           own.current = '';
           if (refreshStatus) await refreshStatus();
-          else setMessage(errorMessage(error));
+          else setRequest(current => current && { ...current, walletBusy: true });
         } else {
           setMessage(errorMessage(error));
         }
@@ -239,6 +254,7 @@ export function ConnectionPage({ id, approval, operation, refreshStatus }: Conne
     approvalEnded.current = !!approval;
     generation.current++;
     setExecution(undefined);
+    setReadError('');
     setMessage('');
     setRequest(result);
   }
@@ -263,10 +279,12 @@ export function ConnectionPage({ id, approval, operation, refreshStatus }: Conne
 
   const pending = request?.state === 'pending' && Date.parse(request.expiresAt) > Date.now();
   const blocker = operation?.kind === 'connection' && operation.id === id ? undefined : operation;
-  const available = !blocker && (!execution || execution.id === own.current && execution.phase === 'ready');
+  const walletBlocked = !!blocker || !!request?.walletBusy;
+  const available = !walletBlocked && (!execution || execution.id === own.current && execution.phase === 'ready');
   const interrupted = execution?.phase === 'interrupted_ready' || execution?.phase === 'interrupted_calling';
   const canResume = interrupted || execution?.phase === 'calling' && execution.id === own.current;
   const recoveryAction = pending ? '已处理原钱包弹窗，继续连接' : '已处理原钱包弹窗，解除等待';
+  if (readError || statusUnavailable) return <main><p role="status">{statusUnavailable ? reconnecting : readError}</p></main>;
   if (approval && !request && !message) return <main><p role="status">正在读取请求…</p></main>;
   if (approval && pending && wallets.length === 0) {
     return <main><WalletBrowserGuide discovery={discovery} proof={approval.proof} /></main>;
@@ -282,6 +300,7 @@ export function ConnectionPage({ id, approval, operation, refreshStatus }: Conne
       </dl>
     </section>}
     {pending && blocker && <WalletOperationNotice operation={blocker} />}
+    {pending && request.walletBusy && <p>钱包正在处理其他请求，结束后可继续连接。</p>}
     <section aria-label="连接操作" aria-busy={busy}>
       {!!request && !pending && <h2>{request.state === 'pending' ? '连接请求已到期' : terminal[request.state]}</h2>}
       {pending && available && <>
@@ -307,12 +326,11 @@ export function ConnectionPage({ id, approval, operation, refreshStatus }: Conne
           showDecision(result);
         })}>拒绝本次连接</button>
       </>}
-      {request && canResume && !blocker && !busy && <button onClick={() => void perform(resume)}>
+      {request && canResume && !walletBlocked && !busy && <button onClick={() => void perform(resume)}>
         {execution?.phase === 'interrupted_ready' ? '继续连接' : recoveryAction}
       </button>}
-      {pending && !available && !blocker && <p>{execution?.phase.includes('calling') ? '正在等待钱包操作结束。' : '此请求已有连接操作，请在原页面核对进度。'}</p>}
+      {pending && !available && !walletBlocked && <p>{execution?.phase.includes('calling') ? '正在等待钱包操作结束。' : '此请求已有连接操作，请在原页面核对进度。'}</p>}
       <p role="status">{message || (busy ? '正在处理…' : !request ? '正在读取请求…' : '')}</p>
-      {!approvalEnded.current && <button className="secondary" disabled={busy} onClick={() => { setMessage(''); void refreshStatus?.(); void refresh(); }}>重新检查请求</button>}
     </section>
     {!approval && <a href="/">浏览器授权管理</a>}
   </main>;

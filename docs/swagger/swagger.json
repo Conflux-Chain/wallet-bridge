@@ -3995,6 +3995,10 @@
                         "canceled",
                         "expired"
                     ]
+                },
+                "walletBusy": {
+                    "description": "Present on scoped browser reads when another request occupies the wallet.",
+                    "type": "boolean"
                 }
             }
         },

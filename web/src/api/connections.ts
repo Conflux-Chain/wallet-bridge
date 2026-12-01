@@ -8,6 +8,7 @@ export interface Connection {
   chainName?: string;
   state: 'pending' | 'succeeded' | 'rejected' | 'expired' | 'canceled';
   expiresAt: string;
+  walletBusy?: boolean;
 }
 
 export interface Execution {
@@ -17,7 +18,7 @@ export interface Execution {
 }
 
 export class ConnectionError extends Error {
-  constructor(readonly code: string) { super(code); }
+  constructor(readonly code: string, readonly status?: number) { super(code); }
 }
 
 export function connectionAPI(id: string, approval?: PageApproval) {
@@ -34,7 +35,7 @@ export function connectionAPI(id: string, approval?: PageApproval) {
       redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(5000),
     });
     const result = await response.json();
-    if (!response.ok) throw new ConnectionError(result.code);
+    if (!response.ok) throw new ConnectionError(result.code, response.status);
     return result as T;
   };
 }

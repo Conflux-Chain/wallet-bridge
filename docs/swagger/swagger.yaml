@@ -297,6 +297,10 @@ definitions:
         - canceled
         - expired
         type: string
+      walletBusy:
+        description: Present on scoped browser reads when another request occupies
+          the wallet.
+        type: boolean
     type: object
   api.ConnectionReturnCallRequest:
     properties:
