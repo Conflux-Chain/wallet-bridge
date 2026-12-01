@@ -2,7 +2,7 @@
 
 | 反馈 | 范围 | 状态 |
 | --- | --- | --- |
-| 16 | 发送前的钱包、网络或账户变化，纠正后继续或主动取消 | [#126](https://github.com/Conflux-Chain/wallet-bridge/pull/126) 已用真实 MetaMask 区分资产筛选、本站切链和本站账户切换，待用户验收。[r2 实测](../../local-trials/v0.1.0/round-03/feedback.md#第-16-项核查) |
+| 16 | 发送前的钱包、网络或账户变化，纠正后继续或主动取消 | [#126](https://github.com/Conflux-Chain/wallet-bridge/pull/126) 交易页验收通过。用户复核了网络切换，采纳了真实 MetaMask 账户切换实测。[r2 验收记录](../../local-trials/v0.1.0/round-03/feedback.md#第-16-项核查) |
 | 16 | Codex 回查原交易的入口 | 待确认 |
 | 14、15、17 | 连接按钮布局、更换账户、等待钱包提示，各自独立交付 | 待确认 |
 | 18 | 对照主流 DApp 评审上述流程 | 设计准则与测试要求已随 [#125](https://github.com/Conflux-Chain/wallet-bridge/pull/125) 归档 |
