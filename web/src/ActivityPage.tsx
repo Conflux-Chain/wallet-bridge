@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { browserRequest, type BrowserStatus } from './api/browser';
 import { requestStates } from './requestStates';
-import { networks } from './wallet/networks';
+import { networkLabel } from './wallet/networks';
 
 interface Activity {
   kind: 'connection' | 'transaction';
@@ -95,13 +95,12 @@ export function ActivityPage({ status, after, onUnauthorized }: {
       {notice && <p role="status">{notice}</p>}
       {typeof data === 'object' && (data.activities.length === 0 ? <p>此页没有活动记录。</p> : <ol>
         {data.activities.map(row => {
-          const network = networks.get(row.chainId);
           return <li key={row.kind + row.id}>
             <div className="activity-heading">
               <a href={`/?${row.kind}=${row.id}`}>{row.kind === 'connection' ? '连接' : '交易'} · <bdi>{row.clientName}</bdi></a>
               <strong className={'activity-state ' + row.state}>{requestStates[row.state]}</strong>
             </div>
-            <p><time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString()}</time>{' · '}{network && network.name + ' · '}{row.chainId}</p>
+            <p><time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString()}</time>{' · '}{networkLabel(row.chainId)}</p>
             <div>请求 ID <code>{row.id}</code></div>
             {row.sessionId && <div>Session ID <code>{row.sessionId}</code></div>}
             {row.txHash && <div>交易哈希 <code>{row.txHash}</code></div>}

@@ -35,6 +35,7 @@ async function review(page: Page, receipt: { id: string; url: string }, supports
         }
         if (method === 'wallet_switchEthereumChain') {
           if (!supportsSwitch) throw { code: 4902 };
+            if (params?.[0]?.chainId !== '0x47') throw new Error('Expected the hexadecimal target chain ID');
           network = params![0].chainId;
           events.dispatchEvent(new Event('chainChanged'));
           return null;
@@ -70,14 +71,14 @@ test('wallet refusal can be retried before selecting and confirming the second a
   await account.selectOption(second);
   const consent = page.getByRole('button', {name:'同意连接'});
   await expect(consent).toBeDisabled();
-  await page.getByRole('button', {name:'切换到 0x47'}).click();
+  await page.getByRole('button', {name:'切换到 Conflux eSpace Testnet（71）'}).click();
   await account.selectOption(second);
   // The provider changed network without delivering an event. Final consent must reread it.
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('test-network-change', {detail: '0x1'})));
   await consent.click();
   await expect(consent).toBeDisabled();
   expect(await client('connections/' + original.id)).toEqual(original);
-  await page.getByRole('button', { name: '切换到 0x47' }).click();
+  await page.getByRole('button', { name: '切换到 Conflux eSpace Testnet（71）' }).click();
   await account.selectOption(second);
   await consent.click();
   await expect(page.getByRole('heading', {name:'已同意连接'})).toBeVisible();
@@ -99,11 +100,11 @@ test('target network uses the client name, a known network name, or the chain ID
   await authorize(page);
   await expect(page.getByRole('status')).toHaveText('浏览器已授权');
   const cases = [
-    {chain: '1030', expected: 'Conflux eSpace · 0x406'},
-    {chain: '71', expected: 'Conflux eSpace Testnet · 0x47'},
-    {chain: '1', expected: 'Ethereum Mainnet · 0x1'},
-    {chain: '71', name: 'Client test network', expected: 'Client test network · 0x47'},
-    {chain: '0x10000000000000047', expected: '0x10000000000000047'},
+    {chain: '1030', expected: 'Conflux eSpace（1030）'},
+    {chain: '71', expected: 'Conflux eSpace Testnet（71）'},
+    {chain: '1', expected: 'Ethereum Mainnet（1）'},
+    {chain: '71', name: 'Client test network', expected: 'Client test network（71）'},
+    {chain: '0x10000000000000047', expected: '网络 ID 18446744073709551687'},
   ];
   for (const {chain, name, expected} of cases) {
     await test.step(expected, async () => {
@@ -127,7 +128,7 @@ test('unsupported switch and a silently removed account keep the original reques
   const consent = page.getByRole('button', {name: '同意连接'});
   await read.click();
   await account.selectOption(second);
-  await page.getByRole('button', {name: '切换到 0x47'}).click();
+  await page.getByRole('button', {name: '切换到 Conflux eSpace Testnet（71）'}).click();
   await expect(page.getByRole('status')).toContainText('钱包无法自动切换');
   await expect(consent).toBeDisabled();
   expect(await client('connections/' + original.id)).toEqual(original);

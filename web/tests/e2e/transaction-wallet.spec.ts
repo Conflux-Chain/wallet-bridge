@@ -28,6 +28,8 @@ test('fixed wallet reads all authorized accounts and reacts to network, disconne
   await expect(panel.getByText('尚未提供账户', { exact: false })).toBeVisible();
   await page.evaluate(() => window.reviewWallet.finishAccountRead());
   await expect(panel.getByText(/网络不匹配/)).toBeVisible();
+  await expect(panel.getByText('Ethereum Mainnet（1）', { exact: false })).toBeVisible();
+  await expect(panel.getByRole('button', { name: '切换到 Conflux eSpace Testnet（71）', exact: true })).toBeVisible();
   await expect(panel.getByText('固定发送账户可用')).toHaveCount(0);
   await page.evaluate(() => window.reviewWallet.event('disconnect'));
   await expect(panel.getByText(/钱包已断开/)).toBeVisible();

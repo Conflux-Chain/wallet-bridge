@@ -8,14 +8,9 @@ import { useWalletDiscovery } from '../wallet/useWalletDiscovery';
 import { WalletBrowserGuide } from '../wallet/WalletBrowserGuide';
 import { WalletPicker } from '../wallet/WalletPicker';
 import { walletState } from '../wallet/state';
-import { networks } from '../wallet/networks';
+import { networkLabel } from '../wallet/networks';
 
 const terminal = { succeeded: '已同意连接', rejected: '已拒绝本次连接', canceled: '调用方已取消连接', expired: '连接请求已到期' };
-
-function targetNetwork({ chainId, chainName }: Connection) {
-  const name = chainName?.trim() || networks.get(chainId)?.name;
-  return name ? `${name} · ${chainId}` : chainId;
-}
 
 function errorMessage(error: unknown) {
   if (error instanceof ConnectionError) {
@@ -246,7 +241,7 @@ export function ConnectionPage({ id, approval, operation, refreshStatus }: Conne
     {request && <section aria-label="连接请求">
       <dl>
         <div><dt>调用方提供的名称</dt><dd>{request.clientName}</dd></div>
-        <div><dt>目标网络</dt><dd>{targetNetwork(request)}</dd></div>
+        <div><dt>目标网络</dt><dd>{networkLabel(request.chainId, request.chainName)}</dd></div>
         {request.intent && <div><dt>调用方描述</dt><dd>{request.intent}</dd></div>}
         <div><dt>有效期至</dt><dd>{new Date(request.expiresAt).toLocaleTimeString()}</dd></div>
       </dl>
@@ -258,9 +253,9 @@ export function ConnectionPage({ id, approval, operation, refreshStatus }: Conne
       {pending && available && <>
         {wallet && <button disabled={busy} onClick={() => void perform(async () => { await claim(); await readWallet(wallet); })}>读取账户和网络</button>}
         {wallet && snapshot && <>
-          <p>钱包当前网络 <code>{snapshot.chain}</code></p>
+          <p>钱包当前网络 {networkLabel(snapshot.chain)}</p>
           {snapshot.accounts.length === 0 && <button disabled={busy} onClick={() => void perform(() => invoke(wallet, 'eth_requestAccounts'))}>授权访问账户</button>}
-          {snapshot.chain !== request.chainId && <button disabled={busy} onClick={() => void perform(() => invoke(wallet, 'wallet_switchEthereumChain'))}>切换到 {request.chainId}</button>}
+          {snapshot.chain !== request.chainId && <button disabled={busy} onClick={() => void perform(() => invoke(wallet, 'wallet_switchEthereumChain'))}>切换到 {networkLabel(request.chainId, request.chainName)}</button>}
           {snapshot.accounts.length > 0 && <label>本次连接账户
             <select value={account} disabled={busy} onChange={(e) => setAccount(e.target.value)}>
               <option value="">请选择账户</option>

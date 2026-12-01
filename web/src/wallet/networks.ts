@@ -10,3 +10,10 @@ export const networks = new Map<string, { name: string; symbol: string; decimals
   ['0x2105', { name: 'Base', symbol: 'ETH', decimals: 18 }],
   ['0xa4b1', { name: 'Arbitrum One', symbol: 'ETH', decimals: 18 }],
 ]);
+
+export function networkLabel(chainId: string, chainName?: string) {
+  if (!/^(?:0x[0-9a-f]+|[0-9]+)$/i.test(chainId)) return '网络 ID 无效';
+  const id = BigInt(chainId);
+  const name = chainName?.trim() || networks.get('0x' + id.toString(16))?.name;
+  return name ? `${name}（${id}）` : `网络 ID ${id}`;
+}

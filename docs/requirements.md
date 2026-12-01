@@ -78,7 +78,7 @@ Bridge 提供统一可执行程序，包含 CLI 和 local HTTP 服务能力。�
 
 | 项目 | 已确认要求 |
 |---|---|
-| chainId | Client 必须指定，UI 始终显示 |
+| chainId | Client 必须指定，UI 始终以十进制显示 |
 | chainName | Client 可选提供；未提供则查询 Bridge 内置的常见 EVM 网络名称映射 |
 | 名称优先级 | Client 提供名称优先，否则使用内置映射；均未知时只显示 chainId |
 | 网络匹配 | 只按 chainId 判断；按需引导钱包切换，不允许用户随意修改 client 的目标网络 |

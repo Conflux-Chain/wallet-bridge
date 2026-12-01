@@ -1,7 +1,7 @@
 import { OpenInBrowser } from '../OpenInBrowser';
 import { useCallback, useEffect, useState } from 'react';
 import { readTransaction, rejectTransaction, TransactionReadError, type TransactionReceipt, type TransactionReview } from '../api/transactions';
-import { networks } from '../wallet/networks';
+import { networkLabel, networks } from '../wallet/networks';
 import type { WalletDiscovery } from '../wallet/discovery';
 import { useWalletDiscovery } from '../wallet/useWalletDiscovery';
 import { WalletBrowserGuide } from '../wallet/WalletBrowserGuide';
@@ -56,7 +56,7 @@ function ReviewDetails({ review, execution, blocker, canSend, discovery }: {
         <span>{network?.symbol ?? '最小单位'}</span></p>
       {network && <p className="review-units">{units} 最小单位</p>}
       <dl>
-        <div><dt>目标网络</dt><dd>{network?.name ?? '未知网络'}<small>chainId {BigInt(tx.chainId).toString()} · {tx.chainId}</small></dd></div>
+        <div><dt>目标网络</dt><dd>{networkLabel(tx.chainId)}</dd></div>
         <div><dt>Session 固定钱包</dt><dd><bdi>{review.wallet.name}</bdi>{review.wallet.rdns && <small>{review.wallet.rdns}</small>}</dd></div>
         <div><dt>请求来源（调用方提供）</dt><dd><bdi>{review.clientName}</bdi></dd></div>
         <div><dt>审批截止时间</dt><dd><time dateTime={review.expiresAt}>{new Date(review.expiresAt).toLocaleString()}</time></dd></div>
