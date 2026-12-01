@@ -6,7 +6,7 @@ import { WalletOperationNotice } from './WalletOperationNotice';
 import type { DiscoveredWallet } from '../wallet/discovery';
 import { useWalletDiscovery } from '../wallet/useWalletDiscovery';
 import { WalletBrowserGuide } from '../wallet/WalletBrowserGuide';
-import { WalletPicker } from '../wallet/WalletPicker';
+import { ConnectWalletButton } from './ConnectWalletButton';
 import { walletState } from '../wallet/state';
 import { networkLabel } from '../wallet/networks';
 
@@ -15,7 +15,7 @@ const terminal = { succeeded: '已同意连接', rejected: '已拒绝本次连�
 function errorMessage(error: unknown) {
   if (error instanceof ConnectionError) {
     const messages: Record<string, string> = {
-      wallet_changed: '钱包状态已改变，请重新读取账户和网络。',
+      wallet_changed: '钱包状态已改变，请确认当前账户和网络后重试。',
       execution_conflict: '执行状态已改变，请重新核对请求进度。',
       connection_conflict: '请求状态已改变，请核对最新结果。',
       connection_not_found: '找不到这个连接请求，请核对原链接。',
@@ -28,7 +28,7 @@ function errorMessage(error: unknown) {
   }
   const code = (error as { code?: number } | null)?.code;
   if (code === 4001) return '已在钱包中拒绝。请求仍在原期限内，可重试或拒绝本次连接。';
-  if (code === 4902 || code === 4200 || code === -32601) return '钱包无法自动切换，请在钱包内选择目标网络后重新读取。';
+  if (code === 4902 || code === 4200 || code === -32601) return '钱包无法自动切换，请在钱包内选择目标网络，再回到此页面。';
   return '暂时无法确认结果。请检查钱包和本机服务，再重新读取进度。';
 }
 
@@ -41,13 +41,13 @@ interface ConnectionPageProps {
 
 export function ConnectionPage({ id, approval, operation, refreshStatus }: ConnectionPageProps) {
   const call = useMemo(() => connectionAPI(id, approval), [id, approval]);
-  const walletDiscovery = useWalletDiscovery();
-  const { discovery, wallets, selectedId } = walletDiscovery;
+  const { discovery, wallets, selectedId } = useWalletDiscovery();
   const wallet = wallets.find((item) => item.id === selectedId);
   const [request, setRequest] = useState<Connection>();
   const [execution, setExecution] = useState<Execution>();
   const [snapshot, setSnapshot] = useState<Awaited<ReturnType<typeof walletState>>>();
-  const [account, setAccount] = useState('');
+  const [manualAccount, setManualAccount] = useState('');
+  const account = snapshot?.accounts.length === 1 ? snapshot.accounts[0] : manualAccount;
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const op = useRef(false);
@@ -107,18 +107,49 @@ export function ConnectionPage({ id, approval, operation, refreshStatus }: Conne
     };
   }, [call, refresh]);
 
+  const readWallet = useCallback(async (selected: DiscoveredWallet) => {
+    if (discovery.getSnapshot().selectedId !== selected.id) return;
+    const stamp = ++revision.current;
+    const current = () => live.current && stamp === revision.current && discovery.getSnapshot().selectedId === selected.id;
+    try {
+      const next = await walletState(selected.provider);
+      if (!current()) return;
+      setSnapshot(next);
+      setManualAccount(value => next.accounts.length > 1 && next.accounts.includes(value) ? value : '');
+      return next;
+    } catch (error) {
+      if (!current()) return;
+      setSnapshot(undefined);
+      setManualAccount('');
+      throw error;
+    }
+  }, [discovery]);
+
   useEffect(() => {
-    function invalidate() {
+    if (!wallet || request?.state !== 'pending') return;
+    const provider = wallet.provider;
+    const update = () => {
+      void readWallet(wallet).then(next => {
+        if (next?.accounts.length && next.chain === request.chainId && !op.current) setMessage('');
+      }).catch(error => setMessage(errorMessage(error)));
+    };
+    const focus = () => { if (!op.current) update(); };
+    function disconnect() {
       revision.current++;
       setSnapshot(undefined);
-      setAccount('');
+      setManualAccount('');
+      setMessage('钱包已断开。请打开钱包后重试连接。');
     }
-    invalidate();
-    const provider = wallet?.provider;
-    const events = ['accountsChanged', 'chainChanged', 'disconnect'];
-    for (const event of events) provider?.on(event, invalidate);
-    return () => { for (const event of events) provider?.removeListener(event, invalidate); };
-  }, [wallet?.provider]);
+    const events = ['accountsChanged', 'chainChanged', 'connect'];
+    for (const event of events) provider.on(event, update);
+    provider.on('disconnect', disconnect);
+    window.addEventListener('focus', focus);
+    return () => {
+      for (const event of events) provider.removeListener(event, update);
+      provider.removeListener('disconnect', disconnect);
+      window.removeEventListener('focus', focus);
+    };
+  }, [wallet, request?.state, request?.chainId, readWallet]);
 
   async function perform(action: () => Promise<void>) {
     if (op.current) return;
@@ -153,17 +184,8 @@ export function ConnectionPage({ id, approval, operation, refreshStatus }: Conne
     return current.id;
   }
 
-  async function readWallet(selected: DiscoveredWallet) {
-    const stamp = revision.current;
-    const next = await walletState(selected.provider);
-    if (!live.current || stamp !== revision.current) throw new ConnectionError('wallet_changed');
-    setSnapshot(next);
-    setAccount((value) => next.accounts.includes(value) ? value : '');
-    return next;
-  }
-
-  async function invoke(selected: DiscoveredWallet, method: string) {
-    const executionId = await claim();
+  async function invoke(selected: DiscoveredWallet, method: string, claimedId?: string) {
+    const executionId = claimedId ?? await claim();
     const callId = newID();
     const permit = await call<{ invoke: boolean }>('/execution/begin', {
       id: executionId, callId, previousCallId: previousCall.current || undefined,
@@ -180,13 +202,25 @@ export function ConnectionPage({ id, approval, operation, refreshStatus }: Conne
     if (live.current) await readWallet(selected);
   }
 
+  async function prepareWallet(selected: DiscoveredWallet) {
+    revision.current++;
+    discovery.select(selected.id);
+    setSnapshot(undefined);
+    setManualAccount('');
+    const executionId = await claim();
+    const next = await readWallet(selected);
+    if (next?.accounts.length === 0) await invoke(selected, 'eth_requestAccounts', executionId);
+  }
+
   async function complete() {
     if (!wallet || !snapshot || !request || !account) return;
     const chosen = account;
     const stamp = revision.current;
     const executionId = await claim();
+    if (stamp !== revision.current) throw new ConnectionError('wallet_changed');
     const actual = await readWallet(wallet);
-    if (!live.current || stamp !== revision.current || !actual.accounts.includes(chosen) || actual.chain !== request.chainId) {
+    if (!actual || !actual.accounts.includes(chosen) || actual.chain !== request.chainId ||
+        (snapshot.accounts.length === 1 && actual.accounts.length > 1)) {
       setMessage('账户或网络已改变，请重新核对后同意。');
       return;
     }
@@ -218,7 +252,8 @@ export function ConnectionPage({ id, approval, operation, refreshStatus }: Conne
     const replacement = newID();
     own.current = replacement; // A lost response can be reconciled by observing this ID.
     previousCall.current = '';
-    setAccount('');
+    revision.current++;
+    setManualAccount('');
     setSnapshot(undefined);
     discovery.clearSelection();
     const next = await call<Execution>('/execution/recover', { id: replacement, previousId: execution.id });
@@ -247,17 +282,19 @@ export function ConnectionPage({ id, approval, operation, refreshStatus }: Conne
       </dl>
     </section>}
     {pending && blocker && <WalletOperationNotice operation={blocker} />}
-    {pending && available && <WalletPicker state={walletDiscovery} description="选择本次连接使用的钱包。" disabled={busy} />}
     <section aria-label="连接操作" aria-busy={busy}>
       {!!request && !pending && <h2>{request.state === 'pending' ? '连接请求已到期' : terminal[request.state]}</h2>}
       {pending && available && <>
-        {wallet && <button disabled={busy} onClick={() => void perform(async () => { await claim(); await readWallet(wallet); })}>读取账户和网络</button>}
-        {wallet && snapshot && <>
+        <ConnectWalletButton wallets={wallets} selected={wallet} disabled={busy} refresh={discovery.refresh}
+          choose={selected => void perform(() => prepareWallet(selected))} />
+        {wallet && !busy && !snapshot?.accounts.length &&
+          <button onClick={() => void perform(() => prepareWallet(wallet))}>重试连接</button>}
+        {wallet && snapshot && snapshot.accounts.length > 0 && <>
           <p>钱包当前网络 {networkLabel(snapshot.chain)}</p>
-          {snapshot.accounts.length === 0 && <button disabled={busy} onClick={() => void perform(() => invoke(wallet, 'eth_requestAccounts'))}>授权访问账户</button>}
           {snapshot.chain !== request.chainId && <button disabled={busy} onClick={() => void perform(() => invoke(wallet, 'wallet_switchEthereumChain'))}>切换到 {networkLabel(request.chainId, request.chainName)}</button>}
-          {snapshot.accounts.length > 0 && <label>本次连接账户
-            <select value={account} disabled={busy} onChange={(e) => setAccount(e.target.value)}>
+          {snapshot.accounts.length === 1 && <dl className="connection-address"><div><dt>本次连接账户</dt><dd>{account}</dd></div></dl>}
+          {snapshot.accounts.length > 1 && <label>本次连接账户
+            <select value={account} disabled={busy} onChange={(e) => setManualAccount(e.target.value)}>
               <option value="">请选择账户</option>
               {snapshot.accounts.map((a) => <option key={a} value={a}>{a}</option>)}
             </select>

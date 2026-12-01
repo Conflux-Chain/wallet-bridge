@@ -126,3 +126,8 @@ footer p { margin-bottom: 4px; }
 .connection-page select { display: block; margin: 8px 0; padding: 8px; font: inherit; }
 .connection-page a { display: inline-block; margin-top: 20px; }
 .connection-page [role=status]:empty { display: none; }
+.connect-wallet-choice { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.connect-wallet-dialog { box-sizing: border-box; width: min(400px, calc(100% - 32px)); max-height: 85vh; padding: 24px; border: 1px solid #dbe3ed; border-radius: 16px; color: inherit; }
+.connect-wallet-dialog::backdrop { background: #18283b66; }
+.connect-wallet-dialog .wallet-option { width: 100%; text-align: start; }
+.connection-page .connection-address { display: block; min-width: 0; }

@@ -49,11 +49,11 @@ test('a fresh wallet browser receives the same connection and confirms only once
     await page.getByRole('button', { name: '在系统默认浏览器继续' }).click();
     await expect(wallet.getByText('Scoped CLI', { exact: true })).toBeVisible();
     await expect(wallet.getByRole('button', { name: '在系统默认浏览器继续' })).toHaveCount(0);
-    await wallet.getByRole('radio').check();
-    await wallet.getByRole('button', { name: '读取账户和网络' }).click();
-    await wallet.getByRole('button', { name: '授权访问账户' }).click();
+    await wallet.getByRole('button', { name: '连接钱包' }).click();
+    await wallet.getByRole('button', { name: /浏览器注入钱包/ }).click();
     await wallet.getByRole('button', { name: '切换到 Conflux eSpace Testnet（71）' }).click();
-    await wallet.getByRole('combobox').selectOption(account);
+    await expect(wallet.getByText(account, { exact: true })).toBeVisible();
+    await expect(wallet.getByRole('combobox')).toHaveCount(0);
     await expect(page.getByRole('button', { name: '复制完整链接' })).toBeVisible();
     await wallet.getByRole('button', { name: '同意连接' }).click();
     await expect(wallet.getByRole('heading', { name: '已同意连接' })).toBeVisible();
@@ -89,7 +89,8 @@ test('copy preserves the full approval link and late legacy injection reveals it
   await page.evaluate(() => {
     Object.defineProperty(window, 'ethereum', { value: { request() {}, on() {}, removeListener() {} } });
   });
-  await expect(page.getByRole('radio', { name: /浏览器注入钱包/ })).toBeVisible();
+  await page.getByRole('button', { name: '连接钱包' }).click();
+  await expect(page.getByRole('button', { name: /浏览器注入钱包/ })).toBeVisible();
   await expect(page.getByRole('button', { name: '在系统默认浏览器继续' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '复制完整链接' })).toHaveCount(0);
   expect(page.url() === url).toBe(true);
@@ -102,19 +103,19 @@ test('refresh keeps the original link and rejection closes it for later visits',
     Object.defineProperty(window, 'ethereum', { value: {
       on() {}, removeListener() {},
       async request({ method }: { method: string }) {
-        if (method === 'eth_accounts') return [];
+        if (method === 'eth_accounts') return ['0x' + 'ab'.repeat(20)];
         if (method === 'eth_chainId') return '0x47';
         throw new Error('Unexpected wallet call');
       },
     } });
   });
   await page.goto(url);
-  await page.getByRole('radio').check();
-  await page.getByRole('button', { name: '读取账户和网络' }).click();
-  await expect(page.getByRole('button', { name: '授权访问账户' })).toBeEnabled();
+  await page.getByRole('button', { name: '连接钱包' }).click();
+  await page.getByRole('button', { name: /浏览器注入钱包/ }).click();
+  await expect(page.getByRole('button', { name: '同意连接' })).toBeEnabled();
   await page.reload();
   await page.getByRole('button', { name: '继续连接', exact: true }).click();
-  await expect(page.getByRole('radio')).not.toBeChecked();
+  await expect(page.getByRole('button', { name: '连接钱包' })).toBeEnabled();
   await page.getByRole('button', { name: '拒绝本次连接' }).click();
   await expect(page.getByRole('heading', { name: '已拒绝本次连接' })).toBeVisible();
   expect((await connectionClient('connections/' + id)).state).toBe('rejected');
