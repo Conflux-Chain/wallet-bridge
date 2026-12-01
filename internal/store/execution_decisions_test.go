@@ -289,7 +289,7 @@ func TestConnectionGuardedDecisionCompetition(t *testing.T) {
 	for _, competitor := range []string{"complete", "reject", "cancel", "call", "return", "revoke", "recover"} {
 		t.Run(competitor, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "data")
-			stores := []*Store{openTestStore(t, dir), openTestStore(t, dir)}
+			stores := competingStores(t, dir)
 			r, ref, now := executionFixture(t, stores[0], 0)
 			claimExecution(t, stores[0], ref, now)
 			call := app.ConnectionCallRef{ConnectionExecutionRef: ref, CallID: fmt.Sprintf("%032x", 5000)}

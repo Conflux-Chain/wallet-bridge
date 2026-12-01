@@ -264,7 +264,7 @@ func TestSessionLifecycleConcurrentWrites(t *testing.T) {
 	for _, scenario := range []string{"accesses", "close", "expiry"} {
 		t.Run(scenario, func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "data")
-			stores := []*Store{openTestStore(t, dir), openTestStore(t, dir)}
+			stores := competingStores(t, dir)
 			for iteration := range 4 {
 				request, session := createLiveSession(t, stores[0], iteration)
 				start, results := make(chan struct{}), make(chan error, 8)
