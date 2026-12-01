@@ -6,7 +6,8 @@
 | 8 | 已合并 · [#117](https://github.com/Conflux-Chain/wallet-bridge/pull/117) 统一页面网络 ID 显示 | 用户已确认版式，三平台 CI 通过。Windows Chrome 在隔离端口 28766 通过 66 项端到端测试。覆盖已知网络、自定义名称、未知网络、大整数 ID 和钱包切链参数。 |
 | 9 | 已合并 · [#118](https://github.com/Conflux-Chain/wallet-bridge/pull/118) 连接钱包与账户选择 | Windows Chrome 在隔离端口 28767 通过 68 项端到端测试，另通过 9 项钱包发现测试。用户确认弹窗调整，三平台 CI 通过。 |
 | 10 | 已合并 · [#119](https://github.com/Conflux-Chain/wallet-bridge/pull/119) 连接请求自动更新 | Windows Chrome 在隔离端口 28768 通过 70 项端到端测试。用户验收、三平台 CI 通过。 |
-| 11 | 待评审 · [#120](https://github.com/Conflux-Chain/wallet-bridge/pull/120) 交易页自动更新请求与钱包状态 | Windows Chrome 在隔离端口 28769 通过 72 项端到端测试，最终调整后复跑 25 项交易用例。覆盖扩展漏报、前后台切换、服务重启与发送前复核。 |
+| 11 | 已合并 · [#120](https://github.com/Conflux-Chain/wallet-bridge/pull/120) 交易页自动更新请求与钱包状态 | Windows Chrome 在隔离端口 28769 通过 72 项端到端测试，最终调整后复跑 25 项交易用例。用户确认，合并前后三平台 CI 均通过。 |
+| 12 | 用户已验收 · [#121](https://github.com/Conflux-Chain/wallet-bridge/pull/121) 交易审阅卡片 | Windows Chrome 在隔离端口 28770 通过 73 项端到端用例，最终调整后复跑 10 项交易审阅用例。另用打包程序实测 1280 × 720 首屏与 390 × 700 窄窗口。用户通过本地预览确认长详情和底部按钮布局。 |
 
 第 12、13 项按原反馈分别讨论并提交 PR。[需求](spec.md) · [已确认方案](design.md)
 

@@ -21,8 +21,9 @@ test('scoped and management reviews recover the original transaction after a ser
     await cli(['service', 'ensure', '--json']);
   }
   for (const tab of pages) {
+    await tab.getByText('交易详情', { exact: true }).click();
     await expect(tab.getByText(id, {exact:true})).toBeVisible();
-    await expect(tab.getByRole('button', {name: '在钱包中确认并发送'})).toBeEnabled();
+    await expect(tab.getByRole('button', {name: '前往钱包确认'})).toBeEnabled();
     expect(await tab.evaluate(() => [...new Set(window.reviewWallet.calls)].sort())).toEqual(['fixed/eth_accounts', 'fixed/eth_chainId']);
   }
   expect((await connectionClient('transactions/' + id)).state).toBe('pending');
@@ -39,15 +40,18 @@ test('review exact amount, addresses, fees and full data', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', err => errors.push(err.message));
   await page.goto('/?transaction=' + id);
-  await expect(page.getByRole('heading', { name: '交易审阅' })).toBeVisible();
-  await expect(page.locator('.review-amount')).toHaveText('1.250000000000000001CFX');
-  await expect(page.getByText('1250000000000000001 最小单位')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '在测试网上调用合约，并附带原生币。' })).toBeVisible();
+  await expect(page.locator('.review-amount')).toHaveText('1.250000000000000001 CFX');
   await expect(page.getByText('Conflux eSpace Testnet（71）', { exact: true })).toBeVisible();
   await expect(page.getByText('测试钱包', { exact: true })).toBeVisible();
   await expect(page.getByText('示例 CLI', { exact: true })).toBeVisible();
-  await expect(page.getByText('在测试网上调用合约，并附带原生币。')).toBeVisible();
   await expect(page.getByText(account, { exact: true })).toBeVisible();
   await expect(page.getByText(to, { exact: true })).toBeVisible();
+  await expect(page.getByText(id, { exact: true })).toBeHidden();
+  await expect(page.getByText(data, { exact: true })).toBeHidden();
+  await expect(page.getByText('最高优先费 · maxPriorityFeePerGas')).toBeHidden();
+  await page.locator('summary').click();
+  await expect(page.getByText('1250000000000000001 最小单位')).toBeVisible();
   await expect(page.getByText('75000 gas', { exact: false })).toBeVisible();
   await expect(page.getByText('最高优先费 · maxPriorityFeePerGas')).toBeVisible();
   await expect(page.getByText('调用方提供 · 0x0', { exact: true })).toBeVisible();
@@ -57,7 +61,6 @@ test('review exact amount, addresses, fees and full data', async ({ page }) => {
       writeText: async (text: string) => { document.body.dataset.lastCopy = text; },
     } });
   });
-  await page.locator('summary').click();
   for (const [label, text] of [['发送地址', account], ['目标地址', to], ['完整 data', data]]) {
     await page.getByRole('button', { name: '复制' + label, exact: true }).click();
     await expect(page.locator('body')).toHaveAttribute('data-last-copy', text);
@@ -70,6 +73,35 @@ test('review exact amount, addresses, fees and full data', async ({ page }) => {
   await expect(page.getByText('已取消', { exact: true })).toBeVisible();
   expect(writes).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test('a contract review fits a laptop and keeps both decisions reachable through long details', async ({page}) => {
+  await page.setViewportSize({width: 1280, height: 720});
+  const id = await createReview(page, '0x47', {data: '0x' + 'ab'.repeat(2048)}, '购买 1 个 AxCNH');
+  await install(page);
+  await page.goto('/?transaction=' + id);
+  const send = page.getByRole('button', {name: '前往钱包确认'});
+  const reject = page.getByRole('button', {name: '拒绝这笔交易'});
+  await expect(send).toBeEnabled();
+  await expect(page.getByRole('heading', {name: '购买 1 个 AxCNH'})).toBeVisible();
+  await expect(page.locator('.review-amount')).toHaveText('0 CFX');
+  expect(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight)).toBe(true);
+  await page.getByText('交易详情', {exact: true}).click();
+  for (const viewport of [{width: 1280, height: 720}, {width: 390, height: 700}]) {
+    await page.setViewportSize(viewport);
+    for (const fraction of [0, 0.5, 1]) {
+      await page.evaluate(f => window.scrollTo(0, document.documentElement.scrollHeight * f), fraction);
+      await expect(reject).toBeInViewport({ratio: 1});
+      await expect(send).toBeInViewport({ratio: 1});
+      const left = (await reject.boundingBox())!, right = (await send.boundingBox())!;
+      expect(left.y).toBe(right.y);
+      expect(left.x + left.width).toBeLessThan(right.x);
+    }
+    const last = (await page.getByText(id, {exact: true}).boundingBox())!;
+    expect(last.y + last.height).toBeLessThan((await reject.boundingBox())!.y);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  expect(await page.evaluate(() => window.reviewWallet.sends.length)).toBe(0);
 });
 
 test('CLI recovers a stopped service and cancels a pending transaction by ID', async ({ page }) => {
@@ -117,8 +149,10 @@ test('unknown chain, omitted intent and wallet-estimated fees', async ({ page })
   const id = await createReview(page, '0x123456', {});
   await page.goto('/?transaction=' + id + '&value=123&clientName=forged');
   await expect(page.getByText('调用方未提供说明')).toBeVisible();
-  await expect(page.locator('.review-amount')).toHaveText('0最小单位');
+  await expect(page.getByRole('heading', {name: '发送 0 最小单位'})).toBeVisible();
+  await expect(page.getByRole('button', {name: '复制收款地址'})).toBeVisible();
   await expect(page.getByText('网络 ID 1193046', { exact: true })).toBeVisible();
+  await page.getByText('交易详情', {exact: true}).click();
   await expect(page.getByText('由钱包估算', { exact: true })).toHaveCount(2);
   await expect(page.getByText('forged')).toHaveCount(0);
   await page.goto('/?transaction=' + id + '&connection=' + id);
@@ -134,6 +168,7 @@ test('ordinary link requires authorization and revoked access clears details', a
   expect(queries).toEqual([]);
   const real = await createReview(page, '0x1', { gasPrice: '1000000000' });
   await page.goto('/?transaction=' + real);
+  await page.getByText('交易详情', {exact: true}).click();
   await expect(page.getByText('Gas 单价 · gasPrice')).toBeVisible();
   await page.request.post(origin + '/api/v1/browser/logout', { headers: { Origin: origin }, data: {} });
   await expect(page.getByText(/浏览器授权已失效|需要浏览器授权/)).toBeVisible();

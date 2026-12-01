@@ -23,7 +23,7 @@ test('CLI connects the selected wallet, sends from its Session and reads the has
   await page.goto(send.receipt.url);
   expect(new URL(send.receipt.url).hash.startsWith('#approval=')).toBe(true);
   await expect(page.getByText('测试账户零金额自转', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '在钱包中确认并发送' }).click();
+  await page.getByRole('button', { name: '前往钱包确认' }).click();
   const transaction = { from: account, to: account, chainId: '0x47', value: '0x0', data: '0x' };
   await expect.poll(() => page.evaluate(() => window.reviewWallet.sends)).toEqual([[transaction]]);
   expect(await page.evaluate(() => window.reviewWallet.calls.filter(call => call.endsWith('/eth_sendTransaction'))))

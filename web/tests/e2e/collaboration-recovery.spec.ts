@@ -19,7 +19,7 @@ test('two clients recover across restart, release the wallet, and receive only t
   const bOriginal = await connectionClient('transactions/' + b.id);
   await install(page);
   await page.goto(a.url);
-  await page.getByRole('button', { name: '在钱包中确认并发送' }).click();
+  await page.getByRole('button', { name: '前往钱包确认' }).click();
   await expect.poll(() => page.evaluate(() => window.reviewWallet.sends.length)).toBe(1);
 
   await cli(['service', 'stop', '--json']);

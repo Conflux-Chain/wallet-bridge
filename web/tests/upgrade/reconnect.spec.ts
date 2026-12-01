@@ -28,7 +28,7 @@ test('an open review and old clients recover one late wallet hash across an upgr
   }, async (_init, request) => {
     const mcpGet = async () => (await request('tools/call', { name: 'get_transaction', arguments: { requestId: receipt.id } })).structuredContent;
     expect(await mcpGet()).toMatchObject({ ...identity, state: 'pending' });
-    await page.getByRole('button', { name: '在钱包中确认并发送' }).click();
+    await page.getByRole('button', { name: '前往钱包确认' }).click();
     const sends = () => page.evaluate(() => window.reviewWallet.sends.length);
     await expect.poll(sends).toBe(1);
     expect(await mcpGet()).toMatchObject({ ...identity, state: 'awaiting_wallet' });
@@ -66,6 +66,7 @@ test('an open review and old clients recover one late wallet hash across an upgr
     const sent = { ...identity, state: 'sent', txHash: hash };
     expect(await cliGet()).toMatchObject(sent);
     expect(await mcpGet()).toMatchObject(sent);
+    await page.getByText('交易详情', { exact: true }).click();
     await expect(page.getByText(receipt.id, { exact: true })).toBeVisible();
     expect(await sends()).toBe(1);
   });

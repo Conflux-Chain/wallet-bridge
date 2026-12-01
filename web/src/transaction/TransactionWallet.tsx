@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { TransactionReview } from '../api/transactions';
 import type { WalletDiscovery, DiscoveredWallet } from '../wallet/discovery';
 import { networkLabel } from '../wallet/networks';
@@ -11,14 +12,13 @@ function matchingWallets(discovery: WalletDiscovery, binding: TransactionReview[
   return wallets.filter(wallet => wallet.info && wallet.info.name === binding.name && wallet.info.rdns === binding.rdns);
 }
 
-export function TransactionWallet({ review, execution, canSend, discovery }: {
-  review: TransactionReview; execution?: ReviewExecution; canSend: boolean; discovery: WalletDiscovery;
+export function TransactionWallet({ review, execution, actionBar, discovery }: {
+  review: TransactionReview; execution?: ReviewExecution; actionBar: HTMLElement | null; discovery: WalletDiscovery;
 }) {
   const matches = matchingWallets(discovery, review.wallet);
-  return <section className="wallet-check" aria-labelledby="wallet-check">
-    <h2 id="wallet-check">钱包状态核对</h2>
+  return <section className="wallet-check" aria-label="钱包状态核对">
     {matches.length === 1
-      ? <WalletReadings key={matches[0].id} wallet={matches[0]} review={review} discovery={discovery} execution={execution} canSend={canSend} />
+      ? <WalletReadings key={matches[0].id} wallet={matches[0]} review={review} discovery={discovery} execution={execution} actionBar={actionBar} />
       : <>
         <p>{matches.length > 1 ? '多个钱包使用相同的名称和 rdns。请在只启用目标钱包的浏览器配置中重新打开原交易。'
           : '未发现 Session 固定的钱包。请检查浏览器配置和扩展是否已启用。'}</p>
@@ -27,8 +27,8 @@ export function TransactionWallet({ review, execution, canSend, discovery }: {
   </section>;
 }
 
-function WalletReadings({ wallet, review, discovery, execution, canSend }: {
-  wallet: DiscoveredWallet; review: TransactionReview; discovery: WalletDiscovery; execution?: ReviewExecution; canSend: boolean;
+function WalletReadings({ wallet, review, discovery, execution, actionBar }: {
+  wallet: DiscoveredWallet; review: TransactionReview; discovery: WalletDiscovery; execution?: ReviewExecution; actionBar: HTMLElement | null;
 }) {
   const mounted = useRef(false);
   const generation = useRef(0);
@@ -155,23 +155,21 @@ function WalletReadings({ wallet, review, discovery, execution, canSend }: {
       }
     });
   }
+  const networkMatches = reading?.chain === tx.chainId;
+  const accountMatches = reading?.accounts.includes(tx.from.toLowerCase());
   return <>
-    {reading ? <dl>
-      <div><dt>交易要求网络</dt><dd>{networkLabel(tx.chainId)}</dd></div>
-      <div><dt>钱包当前网络</dt><dd>{networkLabel(reading.chain)}
-        <small>{reading.chain === tx.chainId ? '网络匹配' : '网络不匹配，请在钱包中切换到交易要求的网络。'}</small></dd></div>
-      <div><dt>固定发送账户</dt><dd><code>{tx.from}</code></dd></div>
-      <div><dt>钱包已授权账户</dt><dd>{reading.accounts.length ? reading.accounts.map(account =>
-        <div key={account}><code>{account}</code></div>) : '尚未提供账户'}
-        <small>{reading.accounts.includes(tx.from.toLowerCase()) ? '固定发送账户可用' : '请在钱包中切换或授权固定发送账户。'}</small></dd></div>
-    </dl> : <p aria-live="polite">{message}</p>}
+    {reading ? <div className="wallet-readings">
+      <span>{networkMatches ? '网络匹配' : '网络不匹配，钱包当前网络为 ' + networkLabel(reading.chain)}</span>
+      <span>{accountMatches ? '固定发送账户可用' : '请在钱包中切换或授权固定发送账户。'}</span>
+      {!accountMatches && <div>钱包已授权账户 · {reading.accounts.length ? reading.accounts.map(account =>
+        <code key={account}>{account} </code>) : '尚未提供账户'}</div>}
+    </div> : <p aria-live="polite">{message}</p>}
     {execution && reading && (!reading.accounts.length || reading.chain !== tx.chainId) && <div className="actions">
       {reading.accounts.length === 0 && <button type="button" disabled={!execution.available} onClick={() => prepare('eth_requestAccounts')}>授权访问账户</button>}
       {reading.chain !== tx.chainId && <button type="button" disabled={!execution.available} onClick={() => prepare('wallet_switchEthereumChain')}>切换到 {networkLabel(tx.chainId)}</button>}
     </div>}
-    {canSend && <div className="actions"><button type="button" disabled={!execution?.available || reading?.chain !== tx.chainId ||
-      !reading.accounts.includes(tx.from.toLowerCase())}
+    {actionBar && createPortal(<button type="button" disabled={!execution?.available || !networkMatches || !accountMatches}
       onClick={() => void execution?.send(review, checkForSend,
-        payload => wallet.provider.request({ method: 'eth_sendTransaction', params: [payload] }))}>在钱包中确认并发送</button></div>}
+        payload => wallet.provider.request({ method: 'eth_sendTransaction', params: [payload] }))}>前往钱包确认</button>, actionBar)}
   </>;
 }
