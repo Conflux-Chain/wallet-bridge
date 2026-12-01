@@ -120,11 +120,12 @@ function ExecutionNotice({ execution, pending, blocked }: { execution: ReviewExe
   return hint ? <p aria-live="polite">{hint}</p> : null;
 }
 
-export function TransactionPage({ id, grant, approval, canReject, canCoordinate, operation }: {
-  id: string; grant?: string; approval?: PageApproval; canReject: boolean; canCoordinate: boolean; operation?: WalletOperation;
+export function TransactionPage({ id, grant, approval, canReject, canCoordinate, operation, statusUnavailable }: {
+  id: string; grant?: string; approval?: PageApproval; canReject: boolean; canCoordinate: boolean; operation?: WalletOperation; statusUnavailable?: boolean;
 }) {
   const [review, setReview] = useState<TransactionReview>();
   const [error, setError] = useState('');
+  const [reconnecting, setReconnecting] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [rejecting, setRejecting] = useState(false);
   const [rejectUnconfirmed, setRejectUnconfirmed] = useState(false);
@@ -141,7 +142,7 @@ export function TransactionPage({ id, grant, approval, canReject, canCoordinate,
   }, [id, approval]);
   const watch = canCoordinate && review && !receipt ? (review.state === 'pending' ? 'pending' : 'terminal') : undefined;
   const execution = useReviewExecution(id, watch, approval, onReceipt);
-  const pauseRead = rejecting || !!receipt || (!!approval && execution.sending);
+  const pauseRead = statusUnavailable || rejecting || !!receipt || (!!approval && execution.sending);
   const blocker = operation?.kind === 'transaction' && operation.id === id ? undefined : operation;
   useEffect(() => {
     if (pauseRead) return;
@@ -152,12 +153,16 @@ export function TransactionPage({ id, grant, approval, canReject, canCoordinate,
         const next = await readTransaction(id, approval);
         if (!live) return;
         setReview(next);
+        setReconnecting(false);
         setError('');
         if (['pending', 'awaiting_wallet', 'uncertain'].includes(next.state)) timer = window.setTimeout(refresh, 3500);
       } catch (cause) {
         if (!live) return;
         setReview(undefined);
-        setError(cause instanceof TransactionReadError ? cause.message : '暂时无法读取交易，请检查本机服务后刷新。');
+        const transient = !(cause instanceof TransactionReadError);
+        setReconnecting(transient);
+        setError(transient ? '' : cause.message);
+        if (transient) timer = window.setTimeout(refresh, 3500);
       }
     }
     void refresh();
@@ -181,6 +186,7 @@ export function TransactionPage({ id, grant, approval, canReject, canCoordinate,
     }
   }
   const report = canReject && <WalletReport request={id} grant={grant} approval={approval} onReceipt={onReceipt} />;
+  if (!receipt && (reconnecting || statusUnavailable)) return <main>{report}<p role="status">正在重新连接…</p></main>;
   if (approval && !receipt && !error && !review) return <main>{report}<p role="status">正在读取交易…</p></main>;
   if (approval && !receipt && !execution.sending && review?.state === 'pending' && wallets.length === 0) {
     return <main>{report}<WalletBrowserGuide discovery={discovery} proof={approval.proof} /></main>;
@@ -190,7 +196,6 @@ export function TransactionPage({ id, grant, approval, canReject, canCoordinate,
     <header><a className="review-brand" href={approval ? undefined : '/'}><span className="brand-mark" aria-hidden="true">W</span>Wallet Bridge</a>
       {!approval && wallets.length === 0 && <OpenInBrowser />}
       <div className="review-title"><h1>交易审阅</h1><div className="actions">
-        {!receipt && <button type="button" className="secondary" disabled={rejecting} onClick={() => setAttempt(n => n + 1)}>刷新状态</button>}
         {canReject && !receipt && review?.state === 'pending' && !(approval && execution.sending) &&
           <button type="button" className="secondary" disabled={rejecting} onClick={reject}>{rejecting ? '正在提交拒绝决定…' : '拒绝这笔交易'}</button>}
       </div></div>

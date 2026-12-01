@@ -1,8 +1,32 @@
 import { expect, test } from '@playwright/test';
 import { authorize, cli, connectionClient, origin } from './bridge';
 import { account, createReview, newID, to, waitingSend } from './transaction-fixture';
+import { install } from './review-wallet-fixture';
 
 const data = '0x00' + 'f0'.repeat(512);
+
+test('scoped and management reviews recover the original transaction after a service restart', async ({context, page}) => {
+  const id = await createReview(page, '0x47', {});
+  const {url} = await connectionClient('control/approval-links', {kind: 'transaction', id});
+  const scoped = await context.newPage();
+  const pages = [page, scoped];
+  for (const tab of pages) await install(tab);
+  await page.goto('/?transaction=' + id);
+  await scoped.goto(url);
+  for (const tab of pages) await expect(tab.getByText('固定发送账户可用')).toBeVisible();
+  await cli(['service', 'stop', '--json']);
+  try {
+    for (const tab of pages) await expect(tab.getByRole('status')).toHaveText('正在重新连接…');
+  } finally {
+    await cli(['service', 'ensure', '--json']);
+  }
+  for (const tab of pages) {
+    await expect(tab.getByText(id, {exact:true})).toBeVisible();
+    await expect(tab.getByRole('button', {name: '在钱包中确认并发送'})).toBeEnabled();
+    expect(await tab.evaluate(() => [...new Set(window.reviewWallet.calls)].sort())).toEqual(['fixed/eth_accounts', 'fixed/eth_chainId']);
+  }
+  expect((await connectionClient('transactions/' + id)).state).toBe('pending');
+});
 
 test('review exact amount, addresses, fees and full data', async ({ page }) => {
   const id = await createReview(page, '0x47', { value: '1250000000000000001', data, gas: '75000', maxFeePerGas: '40', maxPriorityFeePerGas: '0' },
@@ -112,7 +136,6 @@ test('ordinary link requires authorization and revoked access clears details', a
   await page.goto('/?transaction=' + real);
   await expect(page.getByText('Gas 单价 · gasPrice')).toBeVisible();
   await page.request.post(origin + '/api/v1/browser/logout', { headers: { Origin: origin }, data: {} });
-  await page.getByRole('button', { name: '刷新状态' }).click();
   await expect(page.getByText(/浏览器授权已失效|需要浏览器授权/)).toBeVisible();
   await expect(page.getByText(account, { exact: true })).toHaveCount(0);
   await authorize(page);

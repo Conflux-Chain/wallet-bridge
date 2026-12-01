@@ -1,8 +1,44 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createReview } from './transaction-fixture';
+import { account, createReview, to } from './transaction-fixture';
 import { connectionClient, origin } from './bridge';
 
 import { install } from './review-wallet-fixture';
+
+test('a visible review follows silent wallet changes using only account and network reads', async ({page}) => {
+  const id = await createReview(page, '0x47', {});
+  await install(page);
+  await page.clock.install();
+  await page.goto('/?transaction=' + id);
+  const send = page.getByRole('button', {name: '在钱包中确认并发送'});
+  await expect(send).toBeEnabled();
+  await expect(page.getByRole('button', {name: /^(刷新状态|重新核对钱包)$/})).toHaveCount(0);
+  await page.evaluate(address => {
+    window.reviewWallet.chain = '0x1';
+    window.reviewWallet.accounts = [address];
+  }, to);
+  await expect(page.getByRole('button', {name: '切换到 Conflux eSpace Testnet（71）'})).toBeVisible();
+  await expect(page.getByText('请在钱包中切换或授权固定发送账户。')).toBeVisible();
+  await expect(send).toBeDisabled();
+  await page.evaluate(address => {
+    window.reviewWallet.chain = '0x47';
+    window.reviewWallet.accounts = [address];
+  }, account);
+  await expect(send).toBeEnabled();
+  const beforeHidden = await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', {configurable: true, value: 'hidden'});
+    document.dispatchEvent(new Event('visibilitychange'));
+    return window.reviewWallet.calls.length;
+  });
+  await page.clock.fastForward(8_000);
+  expect(await page.evaluate(() => window.reviewWallet.calls.length)).toBe(beforeHidden);
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, 'visibilityState');
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await expect.poll(() => page.evaluate(() => window.reviewWallet.calls.length)).toBeGreaterThan(beforeHidden);
+  expect(await page.evaluate(() => [...new Set(window.reviewWallet.calls)].sort())).toEqual(['fixed/eth_accounts', 'fixed/eth_chainId']);
+  expect((await connectionClient('transactions/' + id)).state).toBe('pending');
+});
 
 test('fixed wallet reads all authorized accounts and reacts to network, disconnect and late reads', async ({ page }) => {
   const id = await createReview(page, '0x47', {});

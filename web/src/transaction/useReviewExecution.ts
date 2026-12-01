@@ -131,7 +131,7 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
     if (previous) return run(async operation => {
       const lease = await acquire(operation, previous);
       if (lease) setRecoveredId(lease.id);
-      return lease ? '已恢复审阅，请重新核对钱包。' : '已解除原钱包操作的占用。';
+      return lease ? '已恢复审阅。' : '已解除原钱包操作的占用。';
     }, 'recover');
   }
 

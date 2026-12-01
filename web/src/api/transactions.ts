@@ -30,6 +30,7 @@ export async function readTransaction(id: string, approval?: PageApproval): Prom
   if (approval && response.status === 401) throw new TransactionReadError('审批链接无效。请从发起方重新复制完整交易链接。');
   if (response.status === 401) throw new TransactionReadError('浏览器授权已失效。请运行 wallet-bridge ui 重新授权，再打开原链接。');
   if (response.status === 404) throw new TransactionReadError('找不到这笔交易，请核对调用方提供的原链接。');
+  if (response.status >= 500) throw new Error('Transaction service unavailable');
   if (!response.ok) throw new TransactionReadError('暂时无法读取交易，请检查本机服务。');
   const review: TransactionReview = await response.json();
   if (review.id !== id) throw new TransactionReadError('响应的交易请求 ID 与链接不一致。');
