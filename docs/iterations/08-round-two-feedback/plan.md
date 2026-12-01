@@ -8,9 +8,11 @@
 | 10 | 已合并 · [#119](https://github.com/Conflux-Chain/wallet-bridge/pull/119) 连接请求自动更新 | Windows Chrome 在隔离端口 28768 通过 70 项端到端测试。用户验收、三平台 CI 通过。 |
 | 11 | 已合并 · [#120](https://github.com/Conflux-Chain/wallet-bridge/pull/120) 交易页自动更新请求与钱包状态 | Windows Chrome 在隔离端口 28769 通过 72 项端到端测试，最终调整后复跑 25 项交易用例。用户确认，合并前后三平台 CI 均通过。 |
 | 12 | 已合并 · [#121](https://github.com/Conflux-Chain/wallet-bridge/pull/121) 交易审阅卡片 | Windows Chrome 在隔离端口 28770 通过 73 项端到端用例，最终调整后复跑 10 项交易审阅用例。另用打包程序实测 1280 × 720 首屏与 390 × 700 窄窗口。用户通过本地预览确认长详情和底部按钮布局。 |
-| 13 | 用户已验收 · [#122](https://github.com/Conflux-Chain/wallet-bridge/pull/122) 钱包状态就地提示 | Windows Chrome 在隔离端口 28770 通过 73 项端到端用例；用户已通过模拟钱包的实测截图与自动化结果，确认两项偏差、逐项纠正和发送按钮状态。 |
+| 13 | 已合并 · [#122](https://github.com/Conflux-Chain/wallet-bridge/pull/122) 钱包状态就地提示 | Windows Chrome 在隔离端口 28770 通过 73 项端到端用例；用户已通过模拟钱包的实测截图与自动化结果，确认两项偏差、逐项纠正和发送按钮状态。 |
 
 [需求](spec.md) · [已确认方案](design.md)
+
+[第 3 轮候选包](../../local-trials/v0.1.0/round-03/guide.md)取自合并提交 `bfd0fa3`。Windows 从分发 ZIP 解包后，Chrome 模拟钱包通过 24 项连接、MCP 交易和钱包审阅用例。三个程序均已核对 SHA-256。真实钱包体验记录在[第 3 轮反馈](../../local-trials/v0.1.0/round-03/feedback.md)。
 
 第 9 项体验后将底部「取消」改为弹窗右上角「×」。调整后本地 Chrome 的 7 项连接页回归通过，覆盖点击关闭、Esc 和焦点返回「连接钱包」。
 
