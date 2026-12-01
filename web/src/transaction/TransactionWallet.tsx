@@ -12,13 +12,19 @@ function matchingWallets(discovery: WalletDiscovery, binding: TransactionReview[
   return wallets.filter(wallet => wallet.info && wallet.info.name === binding.name && wallet.info.rdns === binding.rdns);
 }
 
-export function TransactionWallet({ review, execution, actionBar, discovery }: {
-  review: TransactionReview; execution?: ReviewExecution; actionBar: HTMLElement | null; discovery: WalletDiscovery;
-}) {
+interface WalletFields {
+  actionBar: HTMLElement | null;
+  networkField: HTMLElement | null;
+  senderField: HTMLElement | null;
+}
+
+export function TransactionWallet({ review, execution, discovery, ...fields }: {
+  review: TransactionReview; execution?: ReviewExecution; discovery: WalletDiscovery;
+} & WalletFields) {
   const matches = matchingWallets(discovery, review.wallet);
   return <section className="wallet-check" aria-label="钱包状态核对">
     {matches.length === 1
-      ? <WalletReadings key={matches[0].id} wallet={matches[0]} review={review} discovery={discovery} execution={execution} actionBar={actionBar} />
+      ? <WalletReadings key={matches[0].id} wallet={matches[0]} review={review} discovery={discovery} execution={execution} {...fields} />
       : <>
         <p>{matches.length > 1 ? '多个钱包使用相同的名称和 rdns。请在只启用目标钱包的浏览器配置中重新打开原交易。'
           : '未发现 Session 固定的钱包。请检查浏览器配置和扩展是否已启用。'}</p>
@@ -27,9 +33,9 @@ export function TransactionWallet({ review, execution, actionBar, discovery }: {
   </section>;
 }
 
-function WalletReadings({ wallet, review, discovery, execution, actionBar }: {
-  wallet: DiscoveredWallet; review: TransactionReview; discovery: WalletDiscovery; execution?: ReviewExecution; actionBar: HTMLElement | null;
-}) {
+function WalletReadings({ wallet, review, discovery, execution, actionBar, networkField, senderField }: {
+  wallet: DiscoveredWallet; review: TransactionReview; discovery: WalletDiscovery; execution?: ReviewExecution;
+} & WalletFields) {
   const mounted = useRef(false);
   const generation = useRef(0);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -145,7 +151,7 @@ function WalletReadings({ wallet, review, discovery, execution, actionBar }: {
       if (!isFixedWallet()) return '钱包已改变，请重新核对。';
       try {
         await wallet.provider.request(method === 'eth_requestAccounts' ? { method } : { method, params: [{ chainId: tx.chainId }] });
-        return '钱包操作已返回，请核对当前账户和网络。';
+        return '';
       } catch (error) {
         if ((error as { code?: number } | null)?.code === 4001)
           return '已在钱包中拒绝此次操作。交易仍可在原期限内重试或拒绝。';
@@ -158,16 +164,22 @@ function WalletReadings({ wallet, review, discovery, execution, actionBar }: {
   const networkMatches = reading?.chain === tx.chainId;
   const accountMatches = reading?.accounts.includes(tx.from.toLowerCase());
   return <>
-    {reading ? <div className="wallet-readings">
-      <span>{networkMatches ? '网络匹配' : '网络不匹配，钱包当前网络为 ' + networkLabel(reading.chain)}</span>
-      <span>{accountMatches ? '固定发送账户可用' : '请在钱包中切换或授权固定发送账户。'}</span>
-      {!accountMatches && <div>钱包已授权账户 · {reading.accounts.length ? reading.accounts.map(account =>
-        <code key={account}>{account} </code>) : '尚未提供账户'}</div>}
-    </div> : <p aria-live="polite">{message}</p>}
-    {execution && reading && (!reading.accounts.length || reading.chain !== tx.chainId) && <div className="actions">
-      {reading.accounts.length === 0 && <button type="button" disabled={!execution.available} onClick={() => prepare('eth_requestAccounts')}>授权访问账户</button>}
-      {reading.chain !== tx.chainId && <button type="button" disabled={!execution.available} onClick={() => prepare('wallet_switchEthereumChain')}>切换到 {networkLabel(tx.chainId)}</button>}
-    </div>}
+    {!reading && <p aria-live="polite">{message}</p>}
+    {reading && !networkMatches && networkField && createPortal(<div className="wallet-correction" aria-label="网络纠正" role="group">
+      <p>钱包当前网络为 {networkLabel(reading.chain)}</p>
+      {execution && <button type="button" className="secondary" disabled={!execution.available}
+        onClick={() => prepare('wallet_switchEthereumChain')}>切换到 {networkLabel(tx.chainId)}</button>}
+    </div>, networkField)}
+    {reading && !accountMatches && senderField && createPortal(<div className="wallet-correction" aria-label="账户纠正" role="group">
+      {reading.accounts.length ? <>
+        <p>请在钱包中切换或授权上方的发送地址。</p>
+        <p>钱包已授权账户</p>{reading.accounts.map(account => <code key={account}>{account}</code>)}
+      </> : <>
+        <p>钱包尚未授权访问账户。</p>
+        {execution && <button type="button" className="secondary" disabled={!execution.available}
+          onClick={() => prepare('eth_requestAccounts')}>授权访问账户</button>}
+      </>}
+    </div>, senderField)}
     {actionBar && createPortal(<button type="button" disabled={!execution?.available || !networkMatches || !accountMatches}
       onClick={() => void execution?.send(review, checkForSend,
         payload => wallet.provider.request({ method: 'eth_sendTransaction', params: [payload] }))}>前往钱包确认</button>, actionBar)}

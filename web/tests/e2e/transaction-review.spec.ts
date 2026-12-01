@@ -13,7 +13,7 @@ test('scoped and management reviews recover the original transaction after a ser
   for (const tab of pages) await install(tab);
   await page.goto('/?transaction=' + id);
   await scoped.goto(url);
-  for (const tab of pages) await expect(tab.getByText('固定发送账户可用')).toBeVisible();
+  for (const tab of pages) await expect(tab.getByRole('button', { name: '前往钱包确认' })).toBeEnabled();
   await cli(['service', 'stop', '--json']);
   try {
     for (const tab of pages) await expect(tab.getByRole('status')).toHaveText('正在重新连接…');

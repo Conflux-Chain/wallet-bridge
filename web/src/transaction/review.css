@@ -20,8 +20,12 @@
 .copy-value small { grid-column: 1 / -1; color: #536275; }
 .copy-value .copy { font-size: .8125rem; padding: 2px 8px; }
 .review-body .wallet-check { margin: 10px 0; padding: 0; border: 0; box-shadow: none; }
-.wallet-readings { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: .85rem; color: #48645a; }
-.wallet-check .actions { margin-top: 8px; }
+.wallet-check:empty { display: none; }
+.wallet-correction { margin-top: 6px; padding: 9px 12px; border-inline-start: 3px solid #d3ad6a; background: #fcf7ed; font-size: .875rem; color: #634719; }
+.wallet-correction p { margin: 0; }
+.wallet-correction p + p, .wallet-correction button { margin-top: 6px; }
+.wallet-correction code { display: block; overflow-wrap: anywhere; }
+.wallet-correction button { padding: 5px 12px; }
 .review-body details { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid #dbe5df; }
 .review-body summary { cursor: pointer; font-weight: 600; color: #34574e; }
 .technical-fields { margin-top: 16px; }

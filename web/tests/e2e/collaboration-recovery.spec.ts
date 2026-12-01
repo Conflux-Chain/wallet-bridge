@@ -44,13 +44,13 @@ test('two clients recover across restart, release the wallet, and receive only t
 
   // B holds a new wallet operation when A's delayed response arrives.
   await waiting.reload();
-  await expect(waiting.getByText('固定发送账户可用')).toBeVisible();
+  await expect(waiting.getByRole('button', { name: '前往钱包确认' })).toBeEnabled();
   await waiting.evaluate(() => {
     window.reviewWallet.chain = '0x1';
     window.reviewWallet.event('chainChanged');
   });
   await waiting.getByRole('button', { name: /切换到 Conflux eSpace Testnet/ }).click();
-  await expect(waiting.getByText('网络匹配', { exact: true })).toBeVisible();
+  await expect(waiting.getByRole('button', { name: '前往钱包确认' })).toBeEnabled();
   const active = async () => (await (await waiting.request.get('/api/v1/status')).json()).activeWalletRequest;
   expect(await active()).toMatchObject({ kind: 'transaction', id: b.id, phase: 'ready' });
 

@@ -16,14 +16,20 @@ test('a visible review follows silent wallet changes using only account and netw
     window.reviewWallet.chain = '0x1';
     window.reviewWallet.accounts = [address];
   }, to);
-  await expect(page.getByRole('button', {name: '切换到 Conflux eSpace Testnet（71）'})).toBeVisible();
-  await expect(page.getByText('请在钱包中切换或授权固定发送账户。')).toBeVisible();
+  const networkRow = page.locator('.review-fields > div').filter({has: page.getByText('网络', {exact: true})});
+  const senderRow = page.locator('.review-fields > div').filter({has: page.getByText('发送地址', {exact: true})});
+  await expect(networkRow.getByRole('button', {name: '切换到 Conflux eSpace Testnet（71）'})).toBeVisible();
+  await expect(senderRow.getByText('请在钱包中切换或授权上方的发送地址。')).toBeVisible();
+  await expect(senderRow.getByText(to, {exact: true})).toBeVisible();
   await expect(send).toBeDisabled();
-  await page.evaluate(address => {
-    window.reviewWallet.chain = '0x47';
-    window.reviewWallet.accounts = [address];
-  }, account);
+  await page.evaluate(() => { window.reviewWallet.chain = '0x47'; });
+  await expect(networkRow.getByRole('group')).toHaveCount(0);
+  await expect(senderRow.getByRole('group')).toBeVisible();
+  await expect(send).toBeDisabled();
+  await page.evaluate(address => { window.reviewWallet.accounts = [address]; }, account);
   await expect(send).toBeEnabled();
+  await expect(senderRow.getByRole('group')).toHaveCount(0);
+  await expect(page.getByText(/^(固定发送账户可用|网络匹配)$/)).toHaveCount(0);
   const beforeHidden = await page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', {configurable: true, value: 'hidden'});
     document.dispatchEvent(new Event('visibilitychange'));
@@ -44,11 +50,10 @@ test('fixed wallet reads all authorized accounts and reacts to network, disconne
   const id = await createReview(page, '0x47', {});
   await install(page);
   await page.goto('/?transaction=' + id);
-  const panel = page.getByRole('region', { name: '钱包状态核对' });
-  await expect(panel.getByText('固定发送账户可用')).toBeVisible();
+  const panel = page.locator('article');
+  await expect(page.getByRole('button', { name: '前往钱包确认' })).toBeEnabled();
   await page.reload();
-  await expect(panel.getByText('固定发送账户可用')).toBeVisible();
-  await expect(panel.getByText('网络匹配', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '前往钱包确认' })).toBeEnabled();
   await page.evaluate(() => {
     const w = window.reviewWallet;
     w.delayAccountRead();
@@ -61,17 +66,17 @@ test('fixed wallet reads all authorized accounts and reacts to network, disconne
     w.chain = '0x1';
     w.event('chainChanged');
   });
-  await expect(panel.getByText('尚未提供账户', { exact: false })).toBeVisible();
+  await expect(panel.getByText('钱包尚未授权访问账户', { exact: false })).toBeVisible();
   await page.evaluate(() => window.reviewWallet.finishAccountRead());
-  await expect(panel.getByText(/网络不匹配/)).toBeVisible();
+  await expect(panel.getByRole('group', { name: '网络纠正' })).toBeVisible();
   await expect(panel.getByText('Ethereum Mainnet（1）', { exact: false })).toBeVisible();
   await expect(panel.getByRole('button', { name: '切换到 Conflux eSpace Testnet（71）', exact: true })).toBeVisible();
-  await expect(panel.getByText('固定发送账户可用')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '前往钱包确认' })).toBeDisabled();
   await page.evaluate(() => window.reviewWallet.event('disconnect'));
   await expect(panel.getByText(/钱包已断开/)).toBeVisible();
-  await expect(panel.getByText(/网络不匹配/)).toHaveCount(0);
+  await expect(panel.getByRole('group', { name: '网络纠正' })).toHaveCount(0);
   await page.evaluate(() => window.reviewWallet.event('connect'));
-  await expect(panel.getByText(/网络不匹配/)).toBeVisible();
+  await expect(panel.getByRole('group', { name: '网络纠正' })).toBeVisible();
   const calls = await page.evaluate(() => [...new Set(window.reviewWallet.calls)].sort());
   expect(calls).toEqual(['fixed/eth_accounts', 'fixed/eth_chainId']);
 });
@@ -80,10 +85,10 @@ test('a late identical candidate invalidates the match and the original transact
   const id = await createReview(page, '0x47', {});
   await install(page);
   await page.goto('/?transaction=' + id);
-  await expect(page.getByText('固定发送账户可用')).toBeVisible();
+  await expect(page.getByRole('button', { name: '前往钱包确认' })).toBeEnabled();
   await page.evaluate(() => window.reviewWallet.duplicate());
   await expect(page.getByText(/多个钱包使用相同/)).toBeVisible();
-  await expect(page.getByText('固定发送账户可用')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '前往钱包确认' })).toHaveCount(0);
   await page.getByRole('button', { name: '重新检测钱包' }).click();
   expect(await page.evaluate(() => window.reviewWallet.calls.some(call => call.startsWith('other/')))).toBe(false);
   await page.getByRole('button', { name: '拒绝这笔交易' }).click();
@@ -99,10 +104,10 @@ test('legacy injection requires confirmation on reopening and replacement', asyn
   await expect(confirm).toBeVisible();
   expect(await page.evaluate(() => window.reviewWallet.calls)).toEqual([]);
   await confirm.click();
-  await expect(page.getByText('固定发送账户可用')).toBeVisible();
+  await expect(page.getByRole('button', { name: '前往钱包确认' })).toBeEnabled();
   await page.evaluate(() => { window.reviewWallet.replaceLegacy(); window.dispatchEvent(new Event('focus')); });
   await expect(confirm).toBeVisible();
-  await expect(page.getByText('固定发送账户可用')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '前往钱包确认' })).toHaveCount(0);
   expect(await page.evaluate(() => window.reviewWallet.calls.some(call => call.startsWith('other/')))).toBe(false);
   await page.reload();
   await expect(confirm).toBeVisible();
@@ -112,7 +117,7 @@ test('legacy injection requires confirmation on reopening and replacement', asyn
 async function openMismatched(page: Page, id: string) {
   await install(page);
   await page.goto('/?transaction=' + id);
-  await expect(page.getByText('固定发送账户可用')).toBeVisible();
+  await expect(page.getByRole('button', { name: '前往钱包确认' })).toBeEnabled();
   await page.evaluate(() => {
     window.reviewWallet.chain = '0x1';
     window.reviewWallet.event('chainChanged');
@@ -137,7 +142,7 @@ test('the first wallet action claims the review, a refusal can be retried, and a
   await expect(other.getByText(/此交易正在其他页面审阅/)).toBeVisible();
   await page.evaluate(() => { window.reviewWallet.switchMode = 'approve'; });
   await switchNetwork.click();
-  await expect(page.getByText('网络匹配', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '前往钱包确认' })).toBeEnabled();
   expect((await (await page.request.get(path)).json()).phase).toBe('ready');
   expect(await page.evaluate(() => window.reviewWallet.calls.filter(call => call.endsWith('/wallet_switchEthereumChain')).length)).toBe(2);
   await page.close();
@@ -145,7 +150,9 @@ test('the first wallet action claims the review, a refusal can be retried, and a
   await expect(otherSwitch).toBeEnabled();
   await other.evaluate(() => { window.reviewWallet.accounts = []; window.reviewWallet.event('accountsChanged'); });
   await other.getByRole('button', { name: '授权访问账户' }).click();
-  await expect(other.getByText('固定发送账户可用')).toBeVisible();
+  await expect(other.getByRole('group', { name: '账户纠正' })).toHaveCount(0);
+  await expect(otherSwitch).toBeEnabled();
+  await expect(other.getByRole('button', { name: '前往钱包确认' })).toBeDisabled();
   expect(await other.evaluate(() => window.reviewWallet.calls.filter(call => call.endsWith('/eth_requestAccounts')).length)).toBe(1);
   await other.getByRole('button', { name: '拒绝这笔交易' }).click();
   await expect(other.getByText('用户已拒绝', { exact: true })).toBeVisible();
@@ -176,8 +183,7 @@ test('a lost preparation permit never opens the wallet and a lost return does no
   expect(await page.evaluate(() => window.reviewWallet.calls.some(call => call.endsWith('/wallet_switchEthereumChain')))).toBe(false);
   lose = 'return_preparation';
   await switchNetwork.click();
-  await expect(page.getByText('网络匹配', { exact: true })).toBeVisible();
-  await expect(page.getByText(/钱包操作已返回/)).toBeVisible();
+  await expect(page.getByRole('button', { name: '前往钱包确认' })).toBeEnabled();
   expect(receipts.return_preparation.slice(-2)).toEqual([receipts.begin_preparation[2], receipts.begin_preparation[2]]);
   expect(await page.evaluate(() => window.reviewWallet.calls.filter(call => call.endsWith('/wallet_switchEthereumChain')).length)).toBe(1);
   await connectionClient('transactions/' + id + '/cancel', {});

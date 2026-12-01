@@ -7,9 +7,10 @@
 | 9 | 已合并 · [#118](https://github.com/Conflux-Chain/wallet-bridge/pull/118) 连接钱包与账户选择 | Windows Chrome 在隔离端口 28767 通过 68 项端到端测试，另通过 9 项钱包发现测试。用户确认弹窗调整，三平台 CI 通过。 |
 | 10 | 已合并 · [#119](https://github.com/Conflux-Chain/wallet-bridge/pull/119) 连接请求自动更新 | Windows Chrome 在隔离端口 28768 通过 70 项端到端测试。用户验收、三平台 CI 通过。 |
 | 11 | 已合并 · [#120](https://github.com/Conflux-Chain/wallet-bridge/pull/120) 交易页自动更新请求与钱包状态 | Windows Chrome 在隔离端口 28769 通过 72 项端到端测试，最终调整后复跑 25 项交易用例。用户确认，合并前后三平台 CI 均通过。 |
-| 12 | 用户已验收 · [#121](https://github.com/Conflux-Chain/wallet-bridge/pull/121) 交易审阅卡片 | Windows Chrome 在隔离端口 28770 通过 73 项端到端用例，最终调整后复跑 10 项交易审阅用例。另用打包程序实测 1280 × 720 首屏与 390 × 700 窄窗口。用户通过本地预览确认长详情和底部按钮布局。 |
+| 12 | 已合并 · [#121](https://github.com/Conflux-Chain/wallet-bridge/pull/121) 交易审阅卡片 | Windows Chrome 在隔离端口 28770 通过 73 项端到端用例，最终调整后复跑 10 项交易审阅用例。另用打包程序实测 1280 × 720 首屏与 390 × 700 窄窗口。用户通过本地预览确认长详情和底部按钮布局。 |
+| 13 | 待评审 · [#122](https://github.com/Conflux-Chain/wallet-bridge/pull/122) 钱包状态就地提示 | Windows Chrome 在隔离端口 28770 通过 73 项端到端用例；另用模拟钱包验证两项偏差、逐项纠正和发送按钮状态。待用户验收。 |
 
-第 12、13 项按原反馈分别讨论并提交 PR。[需求](spec.md) · [已确认方案](design.md)
+[需求](spec.md) · [已确认方案](design.md)
 
 第 9 项体验后将底部「取消」改为弹窗右上角「×」。调整后本地 Chrome 的 7 项连接页回归通过，覆盖点击关闭、Esc 和焦点返回「连接钱包」。
 
@@ -26,3 +27,5 @@
 | [#114](https://github.com/Conflux-Chain/wallet-bridge/actions/runs/46383236529) | 双 SQLite 连接的并发测试超过一秒锁等待。测试连接给并行写入更长的等待时间，仍要求所有调用返回正确的最终状态。 |
 
 #116 自身还暴露了两处问题。授权链接测试需等第二次导航清除片段后再检查失效提示。Windows 升级回退发布记录时遇到访问拒绝，原子替换现在会对短暂的文件占用作有界重试，并在最终失败时保留路径与错误。Windows 本地相关 Go 测试连续 10 次、授权链接用例 12 次、独立程序回退用例 5 次均通过。
+
+反馈 12 合并后的 macOS Intel 首次运行中，连接测试建立第二个 Session 时返回 409，之后三个连接页用例超时。同一提交单独重跑通过。现有日志未记录 409 的具体原因。[运行记录](https://github.com/Conflux-Chain/wallet-bridge/actions/runs/46587925909)
