@@ -107,6 +107,9 @@ test('MetaMask approval follows the site account and network independently while
   await expect(sender).toBeVisible();
   await expect.poll(async () => (await connectionClient('transactions/' + id)).state).toBe('pending');
   expect(await sends(page)).toBe(0);
+  // Returning an unused permit keeps this review's wallet reservation until the user finishes it.
+  await page.getByRole('button', { name: '取消这笔交易' }).click();
+  await expect(page.getByRole('status')).toHaveText('已取消');
 });
 
 test('a multi-account provider without a current account must resolve the sender before confirmation', async ({page, browser}) => {
