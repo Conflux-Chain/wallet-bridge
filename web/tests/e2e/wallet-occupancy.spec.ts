@@ -25,7 +25,7 @@ test('transaction occupancy blocks a same-ID connection until the wallet is free
   await page.goto('/?connection=' + id);
   await expect(notice.getByText('请等待钱包返回操作结果。')).toBeVisible();
   await expect(page.getByRole('button', { name: '拒绝本次连接' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: '选择浏览器钱包' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '连接钱包' })).toHaveCount(0);
   await expect(notice.getByRole('link')).toHaveAttribute('href', '/?transaction=' + id);
   phase = 'interrupted_calling';
   await page.getByRole('button', { name: '重新检查请求' }).click();

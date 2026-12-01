@@ -126,3 +126,13 @@ footer p { margin-bottom: 4px; }
 .connection-page select { display: block; margin: 8px 0; padding: 8px; font: inherit; }
 .connection-page a { display: inline-block; margin-top: 20px; }
 .connection-page [role=status]:empty { display: none; }
+.connect-wallet-choice { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.connect-wallet-dialog { box-sizing: border-box; width: min(400px, calc(100% - 32px)); max-height: 85vh; padding: 24px; border: 1px solid #dbe3ed; border-radius: 16px; color: inherit; }
+.connect-wallet-dialog::backdrop { background: #18283b66; }
+.connect-wallet-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.connect-wallet-heading h2 { margin: 0; }
+.connect-wallet-close { display: grid; place-items: center; width: 44px; height: 44px; margin: -6px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #536275; font: 26px/1 system-ui, sans-serif; }
+.connect-wallet-close:hover { background: #f3f6fa; color: #18283b; }
+.connect-wallet-dialog .wallet-option { width: 100%; text-align: start; }
+.connect-wallet-dialog .wallet-option:last-child { margin-bottom: 0; }
+.connection-page .connection-address { display: block; min-width: 0; }

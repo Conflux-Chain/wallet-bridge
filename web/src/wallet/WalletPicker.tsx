@@ -1,42 +1,40 @@
 import { useWalletDiscovery } from './useWalletDiscovery';
+import type { DiscoveredWallet } from './discovery';
 
-export function WalletOverview() {
-  const state = useWalletDiscovery();
-  return <WalletPicker state={state} description="选择要查看的浏览器钱包。" />;
+export function WalletIdentity({ wallet, wallets }: { wallet: DiscoveredWallet; wallets: readonly DiscoveredWallet[] }) {
+  const uuid = wallet.info?.uuid;
+  const conflict = uuid && wallets.some((other) => other.id !== wallet.id && other.info?.uuid === uuid);
+  return <>
+    <span className="wallet-icon" aria-hidden="true">
+      {wallet.info?.icon ? <img src={wallet.info.icon} alt="" onError={(event) => { event.currentTarget.hidden = true; }} /> : 'W'}
+    </span>
+    <span className="wallet-detail">
+      <span className="wallet-name">{wallet.info?.name ?? '浏览器注入钱包（兼容入口）'}</span>
+      <span className="wallet-source">{wallet.info?.rdns ?? '旧式入口无法可靠识别钱包名称，可能无法列出所有扩展。'}</span>
+      {conflict && <span className="wallet-conflict">此钱包的标识与其他钱包重复，请核对名称与来源。</span>}
+    </span>
+  </>;
 }
 
-export function WalletPicker({ state, description, disabled }: {
-  state: ReturnType<typeof useWalletDiscovery>; description: string; disabled?: boolean;
-}) {
-  const { discovery, wallets, selectedId } = state;
+export function WalletOverview() {
+  const { discovery, wallets, selectedId } = useWalletDiscovery();
   const selected = wallets.find((wallet) => wallet.id === selectedId);
 
   return (
     <section aria-labelledby="wallet-title">
       <h2 id="wallet-title">选择浏览器钱包</h2>
-      <p className="description">{description}</p>
+      <p className="description">选择要查看的浏览器钱包。</p>
       {wallets.length === 0 ? (
         <p className="wallet-empty">尚未发现钱包。请确认当前浏览器配置已安装并启用钱包扩展，允许其访问此页面，然后重新检测或刷新页面。</p>
       ) : (
-        <fieldset className="wallet-options" disabled={disabled}>
+        <fieldset className="wallet-options">
           <legend>已发现的钱包</legend>
-          {wallets.map((wallet) => {
-            const uuid = wallet.info?.uuid;
-            const conflict = uuid && wallets.some((other) => other.id !== wallet.id && other.info?.uuid === uuid);
-            return (
-              <label className="wallet-option" key={wallet.id}>
-                <input type="radio" name="wallet" value={wallet.id} checked={selectedId === wallet.id} onChange={() => discovery.select(wallet.id)} />
-                <span className="wallet-icon" aria-hidden="true">
-                  {wallet.info?.icon ? <img src={wallet.info.icon} alt="" onError={(event) => { event.currentTarget.hidden = true; }} /> : 'W'}
-                </span>
-                <span className="wallet-detail">
-                  <span className="wallet-name">{wallet.info?.name ?? '浏览器注入钱包（兼容入口）'}</span>
-                  <span className="wallet-source">{wallet.info?.rdns ?? '旧式入口无法可靠识别钱包名称，可能无法列出所有扩展。'}</span>
-                  {conflict && <span className="wallet-conflict">此钱包的标识与其他钱包重复，请核对名称与来源。</span>}
-                </span>
-              </label>
-            );
-          })}
+          {wallets.map((wallet) => (
+            <label className="wallet-option" key={wallet.id}>
+              <input type="radio" name="wallet" value={wallet.id} checked={selectedId === wallet.id} onChange={() => discovery.select(wallet.id)} />
+              <WalletIdentity wallet={wallet} wallets={wallets} />
+            </label>
+          ))}
         </fieldset>
       )}
       <p className="wallet-selection" aria-live="polite">{selected ? `当前选择：${selected.info?.name ?? '浏览器注入钱包（兼容入口）'}` : '请选择一个钱包。'}</p>

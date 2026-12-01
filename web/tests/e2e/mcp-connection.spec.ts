@@ -44,8 +44,8 @@ test('MCP reconnects by the original ID and reads the browser consent result', a
     await install(page);
     await page.goto(url);
     await expect(page.getByText(options.clientInfo.title, {exact: true})).toBeVisible();
-    await page.getByRole('radio', {name: /test\.wallet/}).check();
-    await page.getByRole('button', {name: '读取账户和网络'}).click();
+    await page.getByRole('button', {name: '连接钱包'}).click();
+    await page.getByRole('button', {name: /test\.wallet/}).click();
     await page.getByRole('combobox', {name: '本次连接账户'}).selectOption(account);
     await page.getByRole('button', {name: '同意连接'}).click();
     await expect(page.getByRole('heading', {name: '已同意连接'})).toBeVisible();

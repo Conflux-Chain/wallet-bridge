@@ -35,7 +35,7 @@ async function review(page: Page, receipt: { id: string; url: string }, supports
         }
         if (method === 'wallet_switchEthereumChain') {
           if (!supportsSwitch) throw { code: 4902 };
-            if (params?.[0]?.chainId !== '0x47') throw new Error('Expected the hexadecimal target chain ID');
+          if (params?.[0]?.chainId !== '0x47') throw new Error('Expected the hexadecimal target chain ID');
           network = params![0].chainId;
           events.dispatchEvent(new Event('chainChanged'));
           return null;
@@ -59,13 +59,12 @@ async function review(page: Page, receipt: { id: string; url: string }, supports
 test('wallet refusal can be retried before selecting and confirming the second account', async ({page}) => {
   const {receipt, done} = await waitingConnect();
   const original = await review(page, receipt);
-  await page.getByRole('radio', {name:/Simulated Wallet/}).check();
-  await page.getByRole('button', {name:'读取账户和网络'}).click();
-  const allow = page.getByRole('button', {name:'授权访问账户'});
-  await allow.click();
+  await page.getByRole('button', {name:'连接钱包'}).click();
+  await page.getByRole('button', {name:/Simulated Wallet/}).click();
   await expect(page.getByRole('status')).toContainText('已在钱包中拒绝');
   expect(await client('connections/' + original.id)).toEqual(original);
-  await allow.click();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.getByRole('button', {name:'重试连接'}).click();
   const account = page.getByRole('combobox', {name:'本次连接账户'});
   await expect(account).toHaveValue('');
   await account.selectOption(second);
@@ -122,11 +121,10 @@ test('unsupported switch and a silently removed account keep the original reques
   const receipt = JSON.parse(await cli([...connectArgs, '--no-wait']));
   const original = await review(page, receipt, false);
   await page.evaluate(accounts => window.dispatchEvent(new CustomEvent('test-accounts-change', {detail: accounts})), [first, second]);
-  await page.getByRole('radio', {name: /Simulated Wallet/}).check();
-  const read = page.getByRole('button', {name: '读取账户和网络'});
+  await page.getByRole('button', {name: '连接钱包'}).click();
+  await page.getByRole('button', {name: /Simulated Wallet/}).click();
   const account = page.getByRole('combobox', {name: '本次连接账户'});
   const consent = page.getByRole('button', {name: '同意连接'});
-  await read.click();
   await account.selectOption(second);
   await page.getByRole('button', {name: '切换到 Conflux eSpace Testnet（71）'}).click();
   await expect(page.getByRole('status')).toContainText('钱包无法自动切换');
@@ -134,22 +132,94 @@ test('unsupported switch and a silently removed account keep the original reques
   expect(await client('connections/' + original.id)).toEqual(original);
 
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('test-network-change', {detail: '0x47'})));
-  await read.click();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(consent).toBeEnabled();
   await page.evaluate(remaining => window.dispatchEvent(new CustomEvent('test-accounts-change', {detail: [remaining]})), first);
   await consent.click();
   await expect(page.getByRole('status')).toContainText('账户或网络已改变');
-  await expect(consent).toBeDisabled();
-  await expect(account).toHaveValue('');
+  await expect(page.getByText(first, {exact:true})).toBeVisible();
+  await expect(account).toHaveCount(0);
   expect(await client('connections/' + original.id)).toEqual(original);
 
-  await account.selectOption(first);
   await consent.click();
   await expect(page.getByRole('heading', {name: '已同意连接'})).toBeVisible();
   const result = await client('connections/' + original.id);
   expect(await client('sessions/' + result.sessionId)).toMatchObject({
     connectionId: original.id, account: first, chainId: '0x47', wallet: {name: 'Simulated Wallet'},
   });
+});
+
+test('opening the selector is passive and a single account becoming multiple requires a choice', async ({page}) => {
+  await install(page);
+  const {id, url} = JSON.parse(await cli([...connectArgs, '--no-wait']));
+  await page.goto(url);
+  await page.getByRole('button', {name: '连接钱包'}).click();
+  const dialog = page.getByRole('dialog', {name: '选择钱包'});
+  await expect(dialog.getByRole('button', {name: /test\.wallet/})).toBeVisible();
+  const open = page.getByRole('button', {name: '连接钱包'});
+  await dialog.getByRole('button', {name: '关闭钱包选择'}).click();
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
+  await open.press('Enter');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
+  expect(await page.evaluate(() => window.reviewWallet.calls)).toEqual([]);
+  await page.evaluate(address => { window.reviewWallet.accounts = [address]; }, first);
+  await page.getByRole('button', {name: '连接钱包'}).click();
+  await dialog.getByRole('button', {name: /test\.wallet/}).click();
+  await expect(page.getByText(first, {exact:true})).toBeVisible();
+  const consent = page.getByRole('button', {name: '同意连接'});
+  await expect(consent).toBeEnabled();
+  await page.evaluate(address => { window.reviewWallet.accounts.push(address); }, second);
+  await consent.click();
+  const account = page.getByRole('combobox', {name: '本次连接账户'});
+  await expect(account).toHaveValue('');
+  await expect(consent).toBeDisabled();
+  expect((await client('connections/' + id)).state).toBe('pending');
+  await account.selectOption(second);
+  await page.getByRole('button', {name: '更换钱包'}).click();
+  await dialog.getByRole('button', {name: /other\.wallet/}).click();
+  await expect(account).toHaveValue('');
+  await account.selectOption(first);
+  await consent.click();
+  await expect(page.getByRole('heading', {name: '已同意连接'})).toBeVisible();
+  const result = await client('connections/' + id);
+  expect(await client('sessions/' + result.sessionId)).toMatchObject({account: first, wallet: {rdns: 'other.wallet'}});
+  expect(await page.evaluate(() => window.reviewWallet.calls.filter(call => call.endsWith('/eth_requestAccounts')))).toEqual([]);
+});
+
+test('wallet events update the account and network even if an older read returns later', async ({page}) => {
+  await install(page);
+  const {id, url} = JSON.parse(await cli([...connectArgs, '--no-wait']));
+  await page.goto(url);
+  await page.getByRole('button', {name: '连接钱包'}).click();
+  await page.getByRole('button', {name: /test\.wallet/}).click();
+  await expect(page.getByRole('combobox')).toBeEnabled();
+  await page.evaluate(() => {
+    window.reviewWallet.delayAccountRead();
+    window.reviewWallet.event('accountsChanged');
+  });
+  await page.evaluate(address => {
+    window.reviewWallet.accounts = [address];
+    window.reviewWallet.chain = '0x1';
+    window.reviewWallet.event('chainChanged');
+  }, second);
+  await expect(page.getByText(second, {exact:true})).toBeVisible();
+  await page.evaluate(() => window.reviewWallet.finishAccountRead());
+  await expect(page.getByRole('combobox')).toHaveCount(0);
+  const consent = page.getByRole('button', {name: '同意连接'});
+  await expect(consent).toBeDisabled();
+  await page.evaluate(() => {
+    window.reviewWallet.chain = '0x47';
+    window.reviewWallet.event('chainChanged');
+  });
+  await expect(consent).toBeEnabled();
+  await consent.click();
+  await expect(page.getByRole('heading', {name: '已同意连接'})).toBeVisible();
+  const result = await client('connections/' + id);
+  expect(await client('sessions/' + result.sessionId)).toMatchObject({account: second, chainId: '0x47'});
 });
 
 test('CLI recovers the original request after a service stop and explicitly cancels it', async () => {

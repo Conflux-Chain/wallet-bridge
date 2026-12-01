@@ -30,10 +30,9 @@ async function waitInWallet(context: BrowserContext, owner: Page, id: string) {
   await authorize(owner);
   await expect(owner.getByRole('status')).toHaveText('浏览器已授权');
   await owner.goto('/?connection=' + id);
-  await owner.getByRole('radio').check();
-  await owner.getByRole('button', { name: '读取账户和网络' }).click();
+  await owner.getByRole('button', { name: '连接钱包' }).click();
   const begin = owner.waitForRequest(r => r.url().endsWith('/execution/begin'));
-  await owner.getByRole('button', { name: '授权访问账户' }).click();
+  await owner.getByRole('button', { name: /浏览器注入钱包/ }).click();
   await expect.poll(() => prompts).toBe(1);
   return { handoff: (await begin).postDataJSON(), count: () => prompts };
 }
@@ -61,7 +60,7 @@ test('waiting tab finds the closed owner and explicitly resumes the pending requ
   await page.close({ runBeforeUnload: true });
   const recovered = await findOwner(waiting, a);
   await recovered.getByRole('button', { name: '已处理原钱包弹窗，继续连接' }).click();
-  await expect(recovered.getByRole('radio')).not.toBeChecked();
+  await expect(recovered.getByRole('button', { name: '连接钱包' })).toBeEnabled();
   expect(wallet.count()).toBe(1);
   const late = await recovered.evaluate(async ({ a, handoff }) => {
     const response = await fetch('/api/v1/browser/connections/' + a + '/execution/return', {
