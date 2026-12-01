@@ -1,5 +1,5 @@
 import { OpenInBrowser } from '../OpenInBrowser';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { readTransaction, rejectTransaction, TransactionReadError, type TransactionReceipt, type TransactionReview } from '../api/transactions';
 import { networkLabel, networks } from '../wallet/networks';
 import type { WalletDiscovery } from '../wallet/discovery';
@@ -42,52 +42,60 @@ function Fee({ label, value, unit }: { label: string; value?: string; unit: stri
   </>}</dd></div>;
 }
 
-function ReviewDetails({ review, execution, blocker, canSend, discovery }: {
+function ReviewDetails({ review, execution, blocker, canSend, discovery, rejectAction }: {
   review: TransactionReview; execution?: ReviewExecution; blocker?: WalletOperation; canSend: boolean; discovery: WalletDiscovery;
+  rejectAction?: ReactNode;
 }) {
+  const [actionBar, setActionBar] = useState<HTMLElement | null>(null);
   const tx = review.transaction;
   const network = networks.get(tx.chainId);
   const units = BigInt(tx.value).toString();
-  const bytes = (tx.data.length - 2) / 2;
-  return <>
+  const amount = network ? nativeAmount(units, network.decimals) : units;
+  const unit = network?.symbol ?? '最小单位';
+  const hasData = tx.data !== '0x';
+  const intent = review.intent.trim();
+  const pending = review.state === 'pending';
+  return <article className="review-card" aria-label="交易审阅">
     <section className="review-summary" aria-label="请求与金额">
-      <div className="review-context"><h2>原生币金额</h2><span className={'review-state ' + review.state} role="status">{requestStates[review.state]}</span></div>
-      <p className="review-amount" dir="ltr">{network ? nativeAmount(units, network.decimals) : units}
-        <span>{network?.symbol ?? '最小单位'}</span></p>
-      {network && <p className="review-units">{units} 最小单位</p>}
-      <dl>
-        <div><dt>目标网络</dt><dd>{networkLabel(tx.chainId)}</dd></div>
-        <div><dt>Session 固定钱包</dt><dd><bdi>{review.wallet.name}</bdi>{review.wallet.rdns && <small>{review.wallet.rdns}</small>}</dd></div>
-        <div><dt>请求来源（调用方提供）</dt><dd><bdi>{review.clientName}</bdi></dd></div>
-        <div><dt>审批截止时间</dt><dd><time dateTime={review.expiresAt}>{new Date(review.expiresAt).toLocaleString()}</time></dd></div>
-        <div className="wide"><dt>调用方意图说明</dt><dd className="intent"><bdi>{review.intent.trim() ? review.intent : '调用方未提供说明'}</bdi></dd></div>
-      </dl>
+      <div className="review-context"><span><bdi>{review.clientName}</bdi>{hasData && intent ? ' 提供的说明' : ' 发起的交易'}</span>
+        <span className={'review-state ' + review.state} role="status">{requestStates[review.state]}</span></div>
+      <h1>{hasData ? <bdi>{intent || '交易请求'}</bdi> : <>发送 <bdi>{amount} {unit}</bdi></>}</h1>
+      {!hasData && <p>网络费另计</p>}
+      {!hasData && intent && <p>调用方说明 · <bdi>{intent}</bdi></p>}
+      {!intent && <p>调用方未提供说明</p>}
+      {hasData && <p>Bridge 尚未核实这笔交易会花费或收到多少代币。请在钱包中核对。</p>}
     </section>
-    {blocker && review.state === 'pending' && <WalletOperationNotice operation={blocker} />}
-    {execution && !review.handedOffAt && <ExecutionNotice execution={execution} pending={review.state === 'pending'} blocked={!!blocker} />}
-    <section aria-labelledby="actual-tx"><h2 id="actual-tx">实际交易参数</h2>
+    <div className="review-body">
       <dl className="review-fields">
-        <div><dt>发送地址 · from</dt><dd><CopyValue value={tx.from} label="发送地址" /></dd></div>
-        <div><dt>目标地址 · to</dt><dd><CopyValue value={tx.to} label="目标地址" /></dd></div>
+        {hasData && <div><dt>随交易发送</dt><dd><strong className="review-amount">{amount} {unit}</strong><small>网络费另计</small></dd></div>}
+        {!hasData && <div><dt>收款地址</dt><dd><CopyValue value={tx.to} label="收款地址" /></dd></div>}
+        <div><dt>网络</dt><dd>{networkLabel(tx.chainId)}</dd></div>
+        <div><dt>钱包</dt><dd><bdi>{review.wallet.name}</bdi></dd></div>
+        <div><dt>发送地址</dt><dd><CopyValue value={tx.from} label="发送地址" /></dd></div>
+        {hasData && <div><dt>目标地址</dt><dd><CopyValue value={tx.to} label="目标地址" /></dd></div>}
       </dl>
-      <details><summary>原始 data · {bytes} 字节{bytes > 0 && ' · 未解码'}</summary>
-        <CopyValue value={tx.data} label="完整 data" />
+      {blocker && pending && <WalletOperationNotice operation={blocker} />}
+      {execution && !review.handedOffAt && <ExecutionNotice execution={execution} pending={pending} blocked={!!blocker} />}
+      {(pending || execution?.sending) && <div hidden={!pending}>
+        <TransactionWallet key={execution?.recoveredId} discovery={discovery} review={review} execution={blocker ? undefined : execution}
+          actionBar={canSend && pending ? actionBar : null} />
+      </div>}
+      <details><summary>交易详情</summary>
+        <dl className="review-fields technical-fields">
+          {network && <div><dt>精确原生币金额</dt><dd>{units} 最小单位</dd></div>}
+          <Fee label="Gas 上限 · gas" value={tx.gas} unit="gas" />
+          {tx.maxFeePerGas === undefined
+            ? <Fee label={tx.gasPrice === undefined ? '费率' : 'Gas 单价 · gasPrice'} value={tx.gasPrice} unit="最小单位 / gas" />
+            : <><Fee label="最高费率 · maxFeePerGas" value={tx.maxFeePerGas} unit="最小单位 / gas" />
+              <Fee label="最高优先费 · maxPriorityFeePerGas" value={tx.maxPriorityFeePerGas} unit="最小单位 / gas" /></>}
+          <div className="raw-data"><dt>原始 data · {(tx.data.length - 2) / 2} 字节{hasData && ' · 未解码'}</dt>
+            <dd><CopyValue value={tx.data} label="完整 data" /></dd></div>
+          {review.wallet.rdns && <div><dt>钱包标识</dt><dd>{review.wallet.rdns}</dd></div>}
+          <div><dt>审批截止时间</dt><dd><time dateTime={review.expiresAt}>{new Date(review.expiresAt).toLocaleString()}</time></dd></div>
+          <div><dt>请求 ID</dt><dd><code>{review.id}</code></dd></div>
+        </dl>
       </details>
-    </section>
-    <section aria-labelledby="fees"><h2 id="fees">Gas 与费用</h2><dl>
-      <Fee label="Gas 上限 · gas" value={tx.gas} unit="gas" />
-      {tx.maxFeePerGas === undefined
-        ? <Fee label={tx.gasPrice === undefined ? '费率' : 'Gas 单价 · gasPrice'} value={tx.gasPrice} unit="最小单位 / gas" />
-        : <><Fee label="最高费率 · maxFeePerGas" value={tx.maxFeePerGas} unit="最小单位 / gas" />
-          <Fee label="最高优先费 · maxPriorityFeePerGas" value={tx.maxPriorityFeePerGas} unit="最小单位 / gas" /></>}
-    </dl></section>
-    {(review.state === 'pending' || execution?.sending) && <div hidden={review.state !== 'pending'}>
-      <TransactionWallet key={execution?.recoveredId} discovery={discovery} review={review} execution={blocker ? undefined : execution} canSend={canSend} />
-    </div>}
-    <section aria-labelledby="request-record"><h2 id="request-record">请求记录</h2>
-      <dl className="review-fields"><div><dt>请求 ID</dt><dd><code>{review.id}</code></dd></div>
-        {review.txHash && <div><dt>交易 hash</dt><dd><CopyValue value={review.txHash} label="交易 hash" /></dd></div>}
-      </dl>
+      {review.txHash && <div>交易 hash <CopyValue value={review.txHash} label="交易 hash" /></div>}
       {review.state === 'uncertain' && <p>暂未确认是否已广播。可在原链接查看后续钱包结果。</p>}
       {review.state === 'awaiting_wallet' && <p>请保留原交易标签页，在钱包中核对交易并确认或拒绝。</p>}
       {canSend && review.state === 'uncertain' && review.handedOffAt && execution?.progress?.phase === 'interrupted_calling' && <>
@@ -96,8 +104,9 @@ function ReviewDetails({ review, execution, blocker, canSend, discovery }: {
         {execution.message && <p aria-live="polite">{execution.message}</p>}
       </>}
       {review.state === 'sent' && <p>钱包已返回交易 hash，可在目标网络查询链上执行结果。</p>}
-    </section>
-  </>;
+    </div>
+    {pending && (rejectAction || canSend) && <footer ref={setActionBar} className="review-actions">{rejectAction}</footer>}
+  </article>;
 }
 
 function ExecutionNotice({ execution, pending, blocked }: { execution: ReviewExecution; pending: boolean; blocked: boolean }) {
@@ -195,10 +204,6 @@ export function TransactionPage({ id, grant, approval, canReject, canCoordinate,
     {report}
     <header><a className="review-brand" href={approval ? undefined : '/'}><span className="brand-mark" aria-hidden="true">W</span>Wallet Bridge</a>
       {!approval && wallets.length === 0 && <OpenInBrowser />}
-      <div className="review-title"><h1>交易审阅</h1><div className="actions">
-        {canReject && !receipt && review?.state === 'pending' && !(approval && execution.sending) &&
-          <button type="button" className="secondary" disabled={rejecting} onClick={reject}>{rejecting ? '正在提交拒绝决定…' : '拒绝这笔交易'}</button>}
-      </div></div>
     </header>
     {rejectUnconfirmed && review?.state === 'pending' && <p role="status">请求仍待审批，可以再次拒绝。</p>}
     {receipt ? <section aria-label="交易结果">
@@ -211,7 +216,8 @@ export function TransactionPage({ id, grant, approval, canReject, canCoordinate,
       {receipt.state === 'uncertain' && <p>交易可能已广播，请回到发起方按原请求 ID 查询。</p>}
       <dl><div><dt>请求 ID</dt><dd><code>{id}</code></dd></div>
         {receipt.txHash && <div><dt>交易 hash</dt><dd><CopyValue value={receipt.txHash} label="交易 hash" /></dd></div>}</dl>
-    </section> : error ? <p role="alert">{error}</p> : review ? <ReviewDetails discovery={discovery} review={review} execution={watch ? execution : undefined} blocker={blocker} canSend={canReject && canCoordinate} /> :
+    </section> : error ? <p role="alert">{error}</p> : review ? <ReviewDetails discovery={discovery} review={review} execution={watch ? execution : undefined} blocker={blocker} canSend={canReject && canCoordinate}
+      rejectAction={canReject && !(approval && execution.sending) && <button type="button" className="secondary" aria-label="拒绝这笔交易" disabled={rejecting} onClick={reject}>{rejecting ? '正在拒绝…' : '拒绝'}</button>} /> :
       <p role="status">{rejectUnconfirmed ? '正在核对拒绝结果…' : '正在读取交易…'}</p>}
   </main>;
 }

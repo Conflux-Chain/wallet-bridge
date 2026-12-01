@@ -9,7 +9,7 @@ test('a visible review follows silent wallet changes using only account and netw
   await install(page);
   await page.clock.install();
   await page.goto('/?transaction=' + id);
-  const send = page.getByRole('button', {name: '在钱包中确认并发送'});
+  const send = page.getByRole('button', {name: '前往钱包确认'});
   await expect(send).toBeEnabled();
   await expect(page.getByRole('button', {name: /^(刷新状态|重新核对钱包)$/})).toHaveCount(0);
   await page.evaluate(address => {

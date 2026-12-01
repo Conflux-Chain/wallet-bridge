@@ -37,7 +37,9 @@ test('MCP creates one immutable review for raw calldata and replays it after Ses
     await page.goto(url);
     await expect(page.getByText(options.clientInfo.title, {exact: true})).toBeVisible();
     await expect(page.getByText('调用方未提供说明')).toBeVisible();
-    await page.getByText(/原始 data · 5 字节/).click();
+    await expect(page.getByRole('heading', {name: '交易请求'})).toBeVisible();
+    await page.getByText('交易详情', {exact: true}).click();
+    await expect(page.getByText(/原始 data · 5 字节 · 未解码/)).toBeVisible();
     await expect(page.getByText(transaction.data, {exact: true})).toBeVisible();
     expect(await page.evaluate(() => window.reviewWallet.sends.length)).toBe(0);
     const replay = await create({ ...args, transaction: { ...transaction, chainId: '0x47', value: '0' } });
@@ -84,7 +86,7 @@ test('MCP follows the original wallet handoff through uncertainty to a late hash
     await install(page);
     await page.goto(pending.structuredContent.url);
   });
-  await page.getByRole('button', {name: '在钱包中确认并发送'}).click();
+  await page.getByRole('button', {name: '前往钱包确认'}).click();
   await expect.poll(() => page.evaluate(() => window.reviewWallet.sends.length)).toBe(1);
   await withMCP(mcpOptions(), async (_init, request) => {
     const call = (name: string) => request('tools/call', {name, arguments: {requestId}});

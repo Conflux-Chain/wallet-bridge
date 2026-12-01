@@ -4,7 +4,7 @@ import { createReview, waitingSend } from './transaction-fixture';
 import { install } from './review-wallet-fixture';
 
 const txHash = '0x' + '72'.repeat(32);
-const sendButton = (page: Page) => page.getByRole('button', { name: '在钱包中确认并发送' });
+const sendButton = (page: Page) => page.getByRole('button', { name: '前往钱包确认' });
 const countSends = (page: Page) => page.evaluate(() => window.reviewWallet.sends.length);
 
 async function open(page: Page) {
