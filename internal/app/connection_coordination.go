@@ -64,6 +64,12 @@ func (a *ConnectionService) ActiveWalletRequest(ctx context.Context, browser Bro
 	return a.store.GetActiveWalletRequest(ctx)
 }
 
+// A scoped approval can observe availability without reading another request's identity.
+func (a *ConnectionService) WalletBusyForConnection(ctx context.Context, id string) (bool, error) {
+	active, err := a.store.GetActiveWalletRequest(ctx)
+	return active != nil && (active.Kind != WalletConnection || active.ID != id), err
+}
+
 func (a *ConnectionService) PendingWalletRequests(ctx context.Context, browser BrowserGrant) ([]PendingWalletRequest, error) {
 	if !connectionID(browser.ID) {
 		return nil, ErrInvalidBrowserCredential

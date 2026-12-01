@@ -4,9 +4,10 @@
 | --- | --- | --- |
 | 7 | [#116](https://github.com/Conflux-Chain/wallet-bridge/pull/116) 单笔审批无钱包时引导转交 | Windows Chrome 模拟钱包通过 66 项端到端测试和 9 项发现测试。端到端测试在临时副本的端口 28765 运行，覆盖完整链接、剪贴板失败、扩展迟到和已结束请求。 |
 | 8 | 已合并 · [#117](https://github.com/Conflux-Chain/wallet-bridge/pull/117) 统一页面网络 ID 显示 | 用户已确认版式，三平台 CI 通过。Windows Chrome 在隔离端口 28766 通过 66 项端到端测试。覆盖已知网络、自定义名称、未知网络、大整数 ID 和钱包切链参数。 |
-| 9 | 待评审 · [#118](https://github.com/Conflux-Chain/wallet-bridge/pull/118) 连接钱包与账户选择 | Windows Chrome 在隔离端口 28767 通过 68 项端到端测试，另通过 9 项钱包发现测试。覆盖单账户、多账户、授权拒绝后重试、同意前账户变化和迟到读数。真实钱包体验待用户确认。 |
+| 9 | 已合并 · [#118](https://github.com/Conflux-Chain/wallet-bridge/pull/118) 连接钱包与账户选择 | Windows Chrome 在隔离端口 28767 通过 68 项端到端测试，另通过 9 项钱包发现测试。用户确认弹窗调整，三平台 CI 通过。 |
+| 10 | 待评审 · [#119](https://github.com/Conflux-Chain/wallet-bridge/pull/119) 连接请求自动更新 | Windows Chrome 在隔离端口 28768 通过 70 项端到端测试。独立服务停机再启动后，单笔链接与管理入口自动恢复，取消和钱包释放均在原页生效。 |
 
-第 10～13 项按原反馈分别讨论并提交 PR。[需求](spec.md) · [已确认方案](design.md)
+第 11～13 项按原反馈分别讨论并提交 PR。[需求](spec.md) · [已确认方案](design.md)
 
 第 9 项体验后将底部「取消」改为弹窗右上角「×」。调整后本地 Chrome 的 7 项连接页回归通过，覆盖点击关闭、Esc 和焦点返回「连接钱包」。
 

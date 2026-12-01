@@ -50,21 +50,26 @@ export function App({ initial }: { initial: Promise<View> }) {
     }
   }, []);
 
+  const params = new URLSearchParams(location.search);
+  const connection = params.get('connection');
+  const transactions = params.getAll('transaction');
+  const managementConnection = !transactions.length && connection !== null && /^[0-9a-f]{32}$/.test(connection) &&
+    (view.kind === 'authorized' || view.kind === 'unavailable');
   const expiresAt = view.kind === 'authorized' ? view.status.browser.expiresAt : undefined;
   useEffect(() => {
-    if (!expiresAt) return;
+    if (!expiresAt && !managementConnection) return;
     const refresh = () => { if (document.visibilityState === 'visible') void perform(checkStatus); };
-    const interval = window.setInterval(refresh, 10_000);
-    const expiration = window.setTimeout(refresh, Math.min(2_147_483_647, Math.max(0, Date.parse(expiresAt) - Date.now())));
+    const interval = window.setInterval(refresh, managementConnection ? 3500 : 10_000);
+    const expiration = expiresAt && window.setTimeout(refresh, Math.min(2_147_483_647, Math.max(0, Date.parse(expiresAt) - Date.now())));
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => {
       window.clearInterval(interval);
-      window.clearTimeout(expiration);
+      if (expiration) window.clearTimeout(expiration);
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [expiresAt, perform]);
+  }, [expiresAt, managementConnection, perform]);
 
   if (view.kind === 'invalid-approval') {
     return <main><h1>审批链接无效</h1><p>请从发起请求的工具重新复制完整审批链接。</p></main>;
@@ -79,9 +84,10 @@ export function App({ initial }: { initial: Promise<View> }) {
     : messages[view.kind];
   const showCommand = ['unauthorized', 'logged-out', 'link-error', 'exchange-uncertain', 'cookie-error'].includes(view.kind);
 
-  const params = new URLSearchParams(location.search);
-  const connection = params.get('connection');
-  const transactions = params.getAll('transaction');
+  if (managementConnection) {
+    return <ConnectionPage key={connection} id={connection} statusUnavailable={!authorized}
+      operation={authorized ? view.status.activeWalletRequest : undefined} refreshStatus={() => perform(checkStatus)} />;
+  }
   if (authorized && transactions.length) {
     const id = transactions[0];
     if (connection !== null || transactions.length !== 1 || !/^[0-9a-f]{32}$/.test(id)) {
@@ -94,8 +100,7 @@ export function App({ initial }: { initial: Promise<View> }) {
       canCoordinate={view.status.info.capabilities.includes('browser.transactions.coordination')} operation={view.status.activeWalletRequest} />;
   }
   if (authorized && connection !== null) {
-    return /^[0-9a-f]{32}$/.test(connection) ? <ConnectionPage key={connection} id={connection} operation={view.status.activeWalletRequest} refreshStatus={() => perform(checkStatus)} />
-      : <main><h1>连接链接无效</h1><p>请从调用方重新打开请求链接。</p></main>;
+    return <main><h1>连接链接无效</h1><p>请从调用方重新打开请求链接。</p></main>;
   }
   if (authorized && params.get('view') === 'activity') {
     if (!view.status.info.capabilities.includes('browser.activity')) {

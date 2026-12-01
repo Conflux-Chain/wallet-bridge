@@ -116,9 +116,18 @@ func (h *handler) readConnection(w http.ResponseWriter, r *http.Request, id stri
 		connectionFailure(w, err)
 		return
 	}
-	if deadline.IsZero() || approvalAvailable(w, result.State == app.ConnectionPending && result.ExpiresAt.Equal(deadline), deadline) {
-		writeJSON(w, http.StatusOK, connectionResponse(result))
+	response := connectionResponse(result)
+	if !deadline.IsZero() {
+		if !approvalAvailable(w, result.State == app.ConnectionPending && result.ExpiresAt.Equal(deadline), deadline) {
+			return
+		}
+		response.WalletBusy, err = h.config.Connections.WalletBusyForConnection(r.Context(), id)
+		if err != nil {
+			connectionFailure(w, err)
+			return
+		}
 	}
+	writeJSON(w, http.StatusOK, response)
 }
 
 // cancelConnection does not claim that an outstanding wallet popup ended.

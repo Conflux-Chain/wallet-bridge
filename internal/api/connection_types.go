@@ -21,6 +21,8 @@ type ConnectionResponse struct {
 	ExpiresAt  string `json:"expiresAt" format:"date-time"`
 	FinishedAt string `json:"finishedAt,omitempty" format:"date-time"`
 	SessionID  string `json:"sessionId,omitempty"`
+	// Present on scoped browser reads when another request occupies the wallet.
+	WalletBusy bool `json:"walletBusy,omitempty"`
 }
 
 type WalletResponse struct {

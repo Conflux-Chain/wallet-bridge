@@ -20,6 +20,12 @@ func TestConnectionApprovalPageHTTP(t *testing.T) {
 	f.request(t, "POST", path+"/claim", jsonBody(t, exec), map[string]string{approvalHeader: proof, "Origin": Origin}, 401)
 	f.request(t, "POST", browserConnectionPath(other.ID)+"/execution/claim", jsonBody(t, exec), owner, 401)
 	f.request(t, "POST", path+"/claim", jsonBody(t, exec), owner, 200)
+	_, otherProof := issueTestLink(t, f, OpenBrowserRequest{"connection", other.ID})
+	otherLink := map[string]string{approvalHeader: otherProof}
+	waiting := f.request(t, "GET", browserConnectionPath(other.ID), "", otherLink, 200)
+	if !responseJSON[ConnectionResponse](t, waiting).WalletBusy || strings.Contains(waiting.Body.String(), conn.ID) {
+		t.Fatal("waiting link must report occupancy without identifying the other request")
+	}
 	seen := f.request(t, "GET", path, "", observer, 200)
 	if strings.Contains(seen.Body.String(), owner[approvalPageHeader]) || strings.Contains(seen.Body.String(), proof) {
 		t.Fatal("execution observation revealed credentials")
@@ -50,7 +56,11 @@ func TestConnectionApprovalPageHTTP(t *testing.T) {
 	f.request(t, "POST", path+"/reject", jsonBody(t, exec), owner, 410)
 	f.request(t, "GET", "/api/v1/sessions/"+session, "", owner, 401)
 	f.request(t, "GET", "/api/v1/browser/activity", "", owner, 401)
-	_, owner[approvalHeader] = issueTestLink(t, f, OpenBrowserRequest{"connection", other.ID})
+	waiting = f.request(t, "GET", browserConnectionPath(other.ID), "", otherLink, 200)
+	if responseJSON[ConnectionResponse](t, waiting).WalletBusy {
+		t.Fatal("wallet still busy after the other connection completed")
+	}
+	owner[approvalHeader] = otherProof
 	otherPath := browserConnectionPath(other.ID) + "/execution"
 	otherExec := jsonBody(t, ConnectionExecutionRequest{ID: strings.Repeat("e", 32)})
 	f.request(t, "POST", otherPath+"/claim", otherExec, owner, 200)
