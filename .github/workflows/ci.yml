@@ -73,12 +73,12 @@ jobs:
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version-file: go.mod
-          cache: false
+          cache: true
       - run: npm ci --prefix web
       - run: npm --prefix web run swagger
       - run: git diff --exit-code -- docs/swagger
       - run: npm --prefix web run bundle
-      - run: go test -v ./...
+      - run: go test -count=1 -v ./...
       - name: Check the CLI built without web assets
         shell: bash
         run: |
