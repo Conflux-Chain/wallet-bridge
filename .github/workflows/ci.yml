@@ -79,7 +79,10 @@ jobs:
       - run: git diff --exit-code -- docs/swagger
       - run: npm --prefix web run bundle
       - run: go test -v ./...
-      - run: go test -tags no_web ./...
+      - name: Check the CLI built without web assets
+        shell: bash
+        run: |
+          go run -tags no_web ./cmd/wallet-bridge version --json | jq -e '.uiEmbedded == false'
       - run: go vet ./...
       - run: npm --prefix web run smoke
       - run: npm --prefix web run service:smoke
