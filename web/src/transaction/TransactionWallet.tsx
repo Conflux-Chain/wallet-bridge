@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import type { TransactionReview } from '../api/transactions';
 import type { WalletDiscovery, DiscoveredWallet } from '../wallet/discovery';
 import { networkLabel } from '../wallet/networks';
-import { walletAccounts, walletChain, walletState } from '../wallet/state';
+import { readWithTimeout, walletAccounts, walletChain, walletState } from '../wallet/state';
 import type { ReviewExecution } from './useReviewExecution';
 
 type WalletReading = Partial<Awaited<ReturnType<typeof walletState>>>;
@@ -20,18 +20,6 @@ function siteAccount(wallet: DiscoveredWallet, accounts: string[]) {
     }
   } catch { /* Some providers do not expose their selection. */ }
   return accounts.length === 1 ? accounts[0] : undefined;
-}
-
-// Bound read-only RPCs. A wallet confirmation or a switch popup has its own lifecycle.
-async function readWithTimeout<T>(request: Promise<T>): Promise<T> {
-  let timer: number | undefined;
-  try {
-    return await Promise.race([request, new Promise<never>((_, reject) => {
-      timer = window.setTimeout(() => reject(new Error('钱包读取超时')), 3000);
-    })]);
-  } finally {
-    window.clearTimeout(timer);
-  }
 }
 
 function matchingWallets(discovery: WalletDiscovery, binding: TransactionReview['wallet']) {
