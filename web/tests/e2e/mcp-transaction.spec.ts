@@ -26,7 +26,7 @@ test('MCP creates one immutable review for raw calldata and replays it after Ses
     const result = await create(args);
     const receipt = result.structuredContent;
     const locator = origin + '/?transaction=' + requestId;
-    const url = receipt.url;
+    const { url, ...record } = receipt;
     expect(url.startsWith(locator + '#approval=')).toBe(true);
     expect(receipt).toMatchObject({ id: requestId, sessionId, state: 'pending', intent: '', clientName: options.clientInfo.title,
       transaction: { ...transaction, chainId: '0x47', value: '0x0' } });
@@ -49,7 +49,7 @@ test('MCP creates one immutable review for raw calldata and replays it after Ses
     expect(conflict.content[0].text).toContain('transaction_conflict');
     await cli(['session', 'close', sessionId, '--json']);
     const canceled = (await create(args)).structuredContent;
-    expect(canceled).toMatchObject({ ...receipt, url: locator, state: 'canceled', finishedAt: expect.any(String) });
+    expect(canceled).toEqual({ ...record, state: 'canceled', finishedAt: expect.any(String) });
     const fresh = await create({ ...args, requestId: newID() });
     expect(fresh.isError).toBe(true);
     expect(fresh.content[0].text).toContain('session_closed');
@@ -63,14 +63,18 @@ test('MCP cancels pending transactions idempotently and preserves an earlier rej
     const original = (await call('get_transaction', id)).structuredContent;
     expect(original).toMatchObject({ id, state: 'pending' });
     const canceled = (await call('cancel_transaction', id)).structuredContent;
-    expect(canceled).toEqual({ ...original, url: origin + '/?transaction=' + id, state: 'canceled', finishedAt: expect.any(String) });
+    const { url, ...record } = original;
+    expect(url.startsWith(origin + '/?transaction=' + id + '#approval=')).toBe(true);
+    expect(canceled).toEqual({ ...record, state: 'canceled', finishedAt: expect.any(String) });
     expect((await call('cancel_transaction', id)).structuredContent).toEqual(canceled);
     expect((await call('get_transaction', id)).structuredContent).toEqual(canceled);
     const other = await createReview(page, '0x47', {});
     await page.goto('/?transaction=' + other);
     await page.getByRole('button', {name: '拒绝这笔交易'}).click();
     await expect(page.getByText('用户已拒绝', {exact: true})).toBeVisible();
-    expect((await call('cancel_transaction', other)).structuredContent).toMatchObject({id: other, state: 'rejected'});
+    const rejected = (await call('cancel_transaction', other)).structuredContent;
+    expect(rejected).toMatchObject({id: other, state: 'rejected'});
+    expect(rejected).not.toHaveProperty('url');
     const missing = await call('get_transaction', newID());
     expect(missing.isError).toBe(true);
     expect(missing.content[0].text).toContain('transaction_not_found');
@@ -91,12 +95,15 @@ test('MCP follows the original wallet handoff through uncertainty to a late hash
   await withMCP(mcpOptions(), async (_init, request) => {
     const call = (name: string) => request('tools/call', {name, arguments: {requestId}});
     const waiting = await call('cancel_transaction');
-    expect(waiting.structuredContent).toMatchObject({id: requestId, state: 'awaiting_wallet', url: origin + '/?transaction=' + requestId});
-    expect(waiting.content[0].text).not.toContain('](');
+    expect(waiting.structuredContent).toMatchObject({id: requestId, state: 'awaiting_wallet'});
+    expect(waiting.structuredContent).not.toHaveProperty('url');
+    expect(waiting.content[0].text).not.toContain(origin);
     await cli(['service', 'stop', '--json']);
     const uncertain = await call('get_transaction');
     expect(uncertain.structuredContent).toMatchObject({id: requestId, state: 'uncertain'});
     expect(uncertain.structuredContent.txHash).toBeUndefined();
+    expect(uncertain.structuredContent).not.toHaveProperty('url');
+    expect(uncertain.content[0].text).not.toContain(origin);
     expect(uncertain.content[0].text).toContain('may have been broadcast');
     expect(uncertain.content[0].text).toContain('End automatic waiting');
     expect((await call('cancel_transaction')).structuredContent).toEqual(uncertain.structuredContent);
@@ -111,6 +118,8 @@ test('MCP follows the original wallet handoff through uncertainty to a late hash
     await expect.poll(async () => (await get()).structuredContent.txHash).toBe(hash);
     const sent = await get();
     expect(sent.structuredContent).toMatchObject({id: requestId, state: 'sent', txHash: hash});
+    expect(sent.structuredContent).not.toHaveProperty('url');
+    expect(sent.content[0].text).not.toContain(origin);
     expect(sent.content[0].text).toContain(hash);
   });
   expect(await page.evaluate(() => window.reviewWallet.sends.length)).toBe(1);
