@@ -61,7 +61,7 @@ func Run(ctx context.Context, info buildinfo.Info, dataDir string) error {
 	}, tools.createTransaction)
 	sdk.AddTool(server, &sdk.Tool{
 		Name:        "get_transaction",
-		Description: "Look up the original transaction by requestId. While pending or awaiting_wallet, leave time between checks. Stop automatic polling on all other states. If uncertain, tell the user it may have been broadcast and keep the ID for a later lookup. Never automatically resubmit.",
+		Description: "When the user asks about an earlier transaction, call this tool with its original requestId and report the latest state and any transaction hash in the conversation. Only pending transactions have approval links. While pending or awaiting_wallet, leave time between checks. Stop automatic polling on all other states. If uncertain, tell the user it may have been broadcast and keep the ID for a later lookup. Never automatically resubmit.",
 	}, tools.getTransaction)
 	sdk.AddTool(server, &sdk.Tool{
 		Name:        "cancel_transaction",

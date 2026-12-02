@@ -21,7 +21,7 @@ type transactionInput[T any] struct {
 type transactionResult struct {
 	api.TransactionResponse
 	Kind string `json:"kind"`
-	URL  string `json:"url"`
+	URL  string `json:"url,omitempty" jsonschema:"Approval link while the transaction is pending."`
 }
 
 func (t walletTools) createTransaction(ctx context.Context, req *sdk.CallToolRequest, in transactionInput[map[string]json.RawMessage]) (*sdk.CallToolResult, transactionResult, error) {
@@ -78,11 +78,9 @@ func transactionReceipt(ctx context.Context, c *client.Client, r api.Transaction
 	if err != nil {
 		return nil, transactionResult{}, err
 	}
-	url := api.Origin + "/?transaction=" + r.ID
 	text := fmt.Sprintf("Transaction %s (%s), chain %s.", r.ID, r.State, r.Transaction.ChainID)
 	if approvalURL != "" {
-		url = approvalURL
-		text += approvalPrompt("transaction", url, r.ExpiresAt)
+		text += approvalPrompt("transaction", approvalURL, r.ExpiresAt)
 	}
 	switch r.State {
 	case "awaiting_wallet":
@@ -92,5 +90,5 @@ func transactionReceipt(ctx context.Context, c *client.Client, r api.Transaction
 	case "sent":
 		text += "\nTransaction hash: " + r.TxHash + ". Check the receipt separately for on-chain execution."
 	}
-	return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: text}}}, transactionResult{r, "transaction", url}, nil
+	return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: text}}}, transactionResult{r, "transaction", approvalURL}, nil
 }

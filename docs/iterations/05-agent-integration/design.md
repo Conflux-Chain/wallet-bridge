@@ -29,7 +29,7 @@ Codex 通过本机程序的绝对路径注册 STDIO 服务。配置、首次连�
 
 ### 查询与取消单笔交易
 
-`get_transaction` 和 `cancel_transaction` 接受原 `requestId`，复用 HTTP client，返回与创建相同的结构化记录和原审阅链接。取消只在钱包接手前生效。服务返回 `awaiting_wallet` 时继续等待原调用，`uncertain` 时结束自动等待并保留查询入口，`sent` 时报告链 ID 和哈希，链上执行结果由 client 查询回执。[D-066](../../decisions.md)
+`get_transaction` 和 `cancel_transaction` 接受原 `requestId`，复用 HTTP client，返回与创建相同的结构化记录。待审批时附原审阅链接。取消只在钱包接手前生效。服务返回 `awaiting_wallet` 时继续等待原调用，`uncertain` 时结束自动等待并保留查询入口，`sent` 时报告链 ID 和哈希，链上执行结果由 client 查询回执。[D-066](../../decisions.md) · [对话回查](../09-round-three-feedback/design.md#第-16-项--在-codex-对话中查询交易结果)
 
 ## 验证 STDIO 接入
 
