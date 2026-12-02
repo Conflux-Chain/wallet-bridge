@@ -169,6 +169,7 @@ func TestConnectionCoordinatorMaintenanceAtomicity(t *testing.T) {
 	for _, restart := range []bool{false, true} {
 		for _, failure := range []string{"none", "connection", "session", "execution", "commit"} {
 			t.Run(fmt.Sprint(restart, "/", failure), func(t *testing.T) {
+				t.Parallel()
 				s := openTestStore(t, filepath.Join(t.TempDir(), "data"))
 				now := time.Now().UTC().Truncate(time.Millisecond)
 				due := connectionFixture(0)
