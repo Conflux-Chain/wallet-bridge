@@ -6,7 +6,7 @@ import { account as a, to as b } from './transaction-fixture';
 const c = '0x' + 'ee'.repeat(20);
 const chooseOther = (page: Page) => page.getByRole('button', { name: '在钱包中选择其他账户' });
 const consent = (page: Page) => page.getByRole('button', { name: '同意连接' });
-const choices = (page: Page) => page.getByRole('combobox', { name: '本次连接账户' });
+const accountRadio = (page: Page, name: string) => page.getByRole('radio', { name, exact: true });
 
 async function openConnection(page: Page, authorized: string[]) {
   const { id, url } = JSON.parse(await cli(['connect', '--no-open', '--no-wait', '--json', '--chain-id', '71']));
@@ -36,8 +36,16 @@ test('three connections choose A, B and C, and the first transaction still requi
   for (const [authorized, next] of [[[a], b], [[a, b], c]] as const) {
     const id = await openConnection(page, [...authorized]);
     if (authorized.length === 2) {
-      await expect(choices(page)).toHaveValue('');
-      await choices(page).selectOption(b);
+      await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+      await page.getByText(a, { exact: true }).click();
+      await expect(accountRadio(page, a)).toBeChecked();
+      await accountRadio(page, a).press('ArrowDown');
+      await expect(accountRadio(page, b)).toBeChecked();
+    } else {
+      const address = (await page.getByText(a, { exact: true }).boundingBox())!;
+      const change = (await chooseOther(page).boundingBox())!;
+      expect(change.x).toBeGreaterThan(address.x + address.width);
+      expect(Math.abs(change.y + change.height / 2 - address.y - address.height / 2)).toBeLessThan(4);
     }
     const interactiveCalls = () => page.evaluate(() => window.reviewWallet.calls.filter(method => !method.endsWith('/eth_accounts') && !method.endsWith('/eth_chainId')));
     expect(await interactiveCalls()).toEqual([]);
@@ -48,13 +56,12 @@ test('three connections choose A, B and C, and the first transaction still requi
       };
     }, next);
     await chooseOther(page).click();
-    await expect(choices(page).getByRole('option', { name: next })).toBeAttached();
-    await expect(choices(page)).toBeEnabled();
-    await expect(choices(page)).toHaveValue('');
+    await expect(accountRadio(page, next)).toBeEnabled();
+    await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
     await expect(consent(page)).toBeDisabled();
     expect((await connectionClient('connections/' + id)).state).toBe('pending');
     expect(await interactiveCalls()).toEqual(['fixed/wallet_requestPermissions']);
-    await choices(page).selectOption(next);
+    await accountRadio(page, next).check();
     await approve(page, id, next);
   }
 
@@ -77,13 +84,13 @@ test('three connections choose A, B and C, and the first transaction still requi
 test('canceling account selection retains an authorized choice and unsupported wallets can change accounts manually', async ({page}) => {
   await install(page);
   const id = await openConnection(page, [a, b]);
-  await choices(page).selectOption(b);
+  await accountRadio(page, b).check();
   await page.evaluate(() => {
     window.reviewWallet.requestAccountPermissions = async () => { throw { code: 4001 }; };
   });
   await chooseOther(page).click();
   await expect(page.getByRole('status')).toContainText('已关闭钱包账户选择');
-  await expect(choices(page)).toHaveValue(b);
+  await expect(accountRadio(page, b)).toBeChecked();
   await expect(consent(page)).toBeEnabled();
   await page.evaluate(() => {
     window.reviewWallet.requestAccountPermissions = async () => { throw { code: -32601 }; };
@@ -100,7 +107,7 @@ test('a revoked choice is discarded and a single replacement fits the narrow rev
   await page.setViewportSize({ width: 320, height: 700 });
   await install(page);
   const id = await openConnection(page, [a, b]);
-  await choices(page).selectOption(b);
+  await accountRadio(page, b).check();
   await page.evaluate(([a, c]) => {
     window.reviewWallet.requestAccountPermissions = async () => {
       window.reviewWallet.accounts = [a, c];
@@ -108,9 +115,9 @@ test('a revoked choice is discarded and a single replacement fits the narrow rev
     };
   }, [a, c]);
   await chooseOther(page).click();
-  await expect(choices(page).getByRole('option', { name: b })).toHaveCount(0);
-  await expect(choices(page)).toBeEnabled();
-  await expect(choices(page)).toHaveValue('');
+  await expect(accountRadio(page, b)).toHaveCount(0);
+  await expect(accountRadio(page, c)).toBeEnabled();
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
   await expect(consent(page)).toBeDisabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
   await page.evaluate(address => {
@@ -120,7 +127,13 @@ test('a revoked choice is discarded and a single replacement fits the narrow rev
     };
   }, c);
   await chooseOther(page).click();
+  await expect(page.getByRole('radio')).toHaveCount(0);
+  await expect(consent(page)).toBeEnabled();
   await expect(page.getByText(c, { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  const address = (await page.getByText(c, { exact: true }).boundingBox())!;
+  const change = (await chooseOther(page).boundingBox())!;
+  expect(change.x).toBe(address.x);
+  expect(change.y).toBeGreaterThanOrEqual(address.y + address.height);
   await approve(page, id, c);
 });

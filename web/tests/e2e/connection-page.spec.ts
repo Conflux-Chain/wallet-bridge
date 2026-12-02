@@ -8,7 +8,9 @@ const second = '0x' + '2'.repeat(40);
 const connectArgs = ['connect', '--chain-id', '71', '--client-name', 'Test client', '--intent', 'Review the test account', '--no-open', '--json'];
 
 async function expectDecisionRow(page: Page, primary: Locator) {
-  const reject = page.getByRole('button', {name: '拒绝本次连接'});
+  const card = page.getByRole('region', {name: '连接请求'});
+  const reject = card.getByRole('button', {name: '拒绝本次连接'});
+  await expect(card.getByText('目标网络', {exact: true})).toBeVisible();
   await expect(primary).toBeVisible();
   for (const width of [1280, 320]) {
     await page.setViewportSize({width, height: 720});
@@ -78,20 +80,21 @@ test('wallet refusal can be retried before selecting and confirming the second a
   expect(await client('connections/' + original.id)).toEqual(original);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await page.getByRole('button', {name:'重试连接'}).click();
-  const account = page.getByRole('combobox', {name:'本次连接账户'});
-  await expect(account).toHaveValue('');
-  await account.selectOption(second);
+  const secondAccount = page.getByRole('radio', { name: second });
+  await expect(secondAccount).toBeVisible();
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+  await secondAccount.check();
   const consent = page.getByRole('button', {name:'同意连接'});
   await expect(consent).toBeDisabled();
   await page.getByRole('button', {name:'切换到 Conflux eSpace Testnet（71）'}).click();
-  await account.selectOption(second);
+  await expect(consent).toBeEnabled();
   // The provider changed network without delivering an event. Final consent must reread it.
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('test-network-change', {detail: '0x1'})));
   await consent.click();
   await expect(consent).toBeDisabled();
   expect(await client('connections/' + original.id)).toEqual(original);
   await page.getByRole('button', { name: '切换到 Conflux eSpace Testnet（71）' }).click();
-  await account.selectOption(second);
+  await secondAccount.check();
   await consent.click();
   await expect(page.getByRole('heading', {name:'已同意连接'})).toBeVisible();
   const completed = await done;
@@ -136,9 +139,9 @@ test('unsupported switch and a silently removed account keep the original reques
   await page.evaluate(accounts => window.dispatchEvent(new CustomEvent('test-accounts-change', {detail: accounts})), [first, second]);
   await page.getByRole('button', {name: '连接钱包'}).click();
   await page.getByRole('button', {name: /Simulated Wallet/}).click();
-  const account = page.getByRole('combobox', {name: '本次连接账户'});
+  const secondAccount = page.getByRole('radio', { name: second });
   const consent = page.getByRole('button', {name: '同意连接'});
-  await account.selectOption(second);
+  await secondAccount.check();
   await page.getByRole('button', {name: '切换到 Conflux eSpace Testnet（71）'}).click();
   await expect(page.getByRole('status')).toContainText('钱包无法自动切换');
   await expect(consent).toBeDisabled();
@@ -151,7 +154,7 @@ test('unsupported switch and a silently removed account keep the original reques
   await consent.click();
   await expect(page.getByRole('status')).toContainText('账户或网络已改变');
   await expect(page.getByText(first, {exact:true})).toBeVisible();
-  await expect(account).toHaveCount(0);
+  await expect(secondAccount).toHaveCount(0);
   expect(await client('connections/' + original.id)).toEqual(original);
 
   await consent.click();
@@ -189,15 +192,17 @@ test('opening the selector is passive and a single account becoming multiple req
   await expectDecisionRow(page, consent);
   await page.evaluate(address => { window.reviewWallet.accounts.push(address); }, second);
   await consent.click();
-  const account = page.getByRole('combobox', {name: '本次连接账户'});
-  await expect(account).toHaveValue('');
+  const secondAccount = page.getByRole('radio', { name: second });
+  await expect(secondAccount).toBeVisible();
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
   await expect(consent).toBeDisabled();
   expect((await client('connections/' + id)).state).toBe('pending');
-  await account.selectOption(second);
+  await secondAccount.check();
   await page.getByRole('button', {name: '更换钱包'}).click();
   await dialog.getByRole('button', {name: /other\.wallet/}).click();
-  await expect(account).toHaveValue('');
-  await account.selectOption(first);
+  await expect(secondAccount).toBeVisible();
+  await expect(page.getByRole('radio', { checked: true })).toHaveCount(0);
+  await page.getByRole('radio', {name:first}).check();
   await consent.click();
   await expect(page.getByRole('heading', {name: '已同意连接'})).toBeVisible();
   const result = await client('connections/' + id);
@@ -212,8 +217,8 @@ test('visible connection follows silent wallet changes and waits for explicit co
   await page.evaluate(accounts => { window.reviewWallet.accounts = accounts; }, [first, second]);
   await page.getByRole('button', {name: '连接钱包'}).click();
   await page.getByRole('button', {name: /test\.wallet/}).click();
-  const choices = page.getByRole('combobox', {name: '本次连接账户'});
-  await choices.selectOption(second);
+  const secondAccount = page.getByRole('radio', { name: second });
+  await secondAccount.check();
   const consent = page.getByRole('button', {name: '同意连接'});
   await expect(consent).toBeEnabled();
 
@@ -223,7 +228,7 @@ test('visible connection follows silent wallet changes and waits for explicit co
   });
   await expect(page.getByRole('button', {name: '切换到 Conflux eSpace Testnet（71）'})).toBeVisible();
   await expect(consent).toBeDisabled();
-  await expect(choices).toHaveValue(second);
+  await expect(secondAccount).toBeChecked();
   await page.evaluate(address => {
     window.reviewWallet.chain = '0x47';
     window.reviewWallet.accounts = [address];
@@ -245,7 +250,7 @@ test('wallet events update the account and network even if an older read returns
   await page.goto(url);
   await page.getByRole('button', {name: '连接钱包'}).click();
   await page.getByRole('button', {name: /test\.wallet/}).click();
-  await expect(page.getByRole('combobox')).toBeEnabled();
+  await expect(page.getByRole('radio').first()).toBeEnabled();
   await page.evaluate(() => {
     window.reviewWallet.delayAccountRead();
     window.reviewWallet.event('accountsChanged');
@@ -257,7 +262,7 @@ test('wallet events update the account and network even if an older read returns
   }, second);
   await expect(page.getByText(second, {exact:true})).toBeVisible();
   await page.evaluate(() => window.reviewWallet.finishAccountRead());
-  await expect(page.getByRole('combobox')).toHaveCount(0);
+  await expect(page.getByRole('radio')).toHaveCount(0);
   const consent = page.getByRole('button', {name: '同意连接'});
   await expect(consent).toBeDisabled();
   await page.evaluate(() => {

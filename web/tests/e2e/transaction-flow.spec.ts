@@ -11,7 +11,7 @@ test('CLI connects the selected wallet, sends from its Session and reads the has
   expect(new URL(connection.receipt.url).hash.startsWith('#approval=')).toBe(true);
   await page.getByRole('button', { name: '连接钱包' }).click();
   await page.getByRole('button', { name: /test\.wallet/ }).click();
-  await page.getByRole('combobox', { name: '本次连接账户' }).selectOption(account);
+  await page.getByRole('radio', { name: account }).check();
   await page.getByRole('button', { name: '同意连接' }).click();
   const connected = await connection.done;
   expect(connected.code).toBe(0);
