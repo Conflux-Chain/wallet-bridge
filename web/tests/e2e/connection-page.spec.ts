@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Locator } from '@playwright/test';
 import { authorize, cli, connectionClient as client, waitingCLI } from './bridge';
 import { install } from './review-wallet-fixture';
 
@@ -6,6 +6,19 @@ const first = '0x' + '1'.repeat(40);
 const second = '0x' + '2'.repeat(40);
 
 const connectArgs = ['connect', '--chain-id', '71', '--client-name', 'Test client', '--intent', 'Review the test account', '--no-open', '--json'];
+
+async function expectDecisionRow(page: Page, primary: Locator) {
+  const reject = page.getByRole('button', {name: '拒绝本次连接'});
+  await expect(primary).toBeVisible();
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({width, height: 720});
+    const left = (await reject.boundingBox())!, right = (await primary.boundingBox())!;
+    expect(left.y).toBe(right.y);
+    expect(left.x + left.width).toBeLessThan(right.x);
+    expect(right.x + right.width).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+}
 
 async function waitingConnect() {
   const { receipt, done } = await waitingCLI(connectArgs);
@@ -153,10 +166,11 @@ test('opening the selector is passive and a single account becoming multiple req
   await install(page);
   const {id, url} = JSON.parse(await cli([...connectArgs, '--no-wait']));
   await page.goto(url);
-  await page.getByRole('button', {name: '连接钱包'}).click();
+  const open = page.getByRole('button', {name: '连接钱包'});
+  await expectDecisionRow(page, open);
+  await open.click();
   const dialog = page.getByRole('dialog', {name: '选择钱包'});
   await expect(dialog.getByRole('button', {name: /test\.wallet/})).toBeVisible();
-  const open = page.getByRole('button', {name: '连接钱包'});
   await dialog.getByRole('button', {name: '关闭钱包选择'}).click();
   await expect(dialog).toBeHidden();
   await expect(open).toBeFocused();
@@ -172,6 +186,7 @@ test('opening the selector is passive and a single account becoming multiple req
   await expect(page.getByText(first, {exact:true})).toBeVisible();
   const consent = page.getByRole('button', {name: '同意连接'});
   await expect(consent).toBeEnabled();
+  await expectDecisionRow(page, consent);
   await page.evaluate(address => { window.reviewWallet.accounts.push(address); }, second);
   await consent.click();
   const account = page.getByRole('combobox', {name: '本次连接账户'});

@@ -306,6 +306,8 @@ export function ConnectionPage({ id, approval, operation, statusUnavailable, ref
   if (approval && pending && wallets.length === 0) {
     return <main><WalletBrowserGuide discovery={discovery} proof={approval.proof} /></main>;
   }
+  const walletPicker = <ConnectWalletButton wallets={wallets} selected={wallet} disabled={busy} refresh={discovery.refresh}
+    choose={selected => void perform(() => prepareWallet(selected))} />;
   return <main className="connection-page">
     <header><h1>连接钱包</h1>{!approval && wallets.length === 0 && <OpenInBrowser />}</header>
     {request && <section aria-label="连接请求">
@@ -320,11 +322,9 @@ export function ConnectionPage({ id, approval, operation, statusUnavailable, ref
     {pending && request.walletBusy && <p>钱包正在处理其他请求，结束后可继续连接。</p>}
     <section aria-label="连接操作" aria-busy={busy}>
       {!!request && !pending && <h2>{request.state === 'pending' ? '连接请求已到期' : terminal[request.state]}</h2>}
+      <p role="status">{message || (busy ? '正在处理…' : !request ? '正在读取请求…' : '')}</p>
       {pending && available && <>
-        <ConnectWalletButton wallets={wallets} selected={wallet} disabled={busy} refresh={discovery.refresh}
-          choose={selected => void perform(() => prepareWallet(selected))} />
-        {wallet && !busy && !snapshot?.accounts.length &&
-          <button onClick={() => void perform(() => prepareWallet(wallet))}>重试连接</button>}
+        {wallet && walletPicker}
         {wallet && snapshot && snapshot.accounts.length > 0 && <>
           <p>钱包当前网络 {networkLabel(snapshot.chain)}</p>
           {snapshot.chain !== request.chainId && <button disabled={busy} onClick={() => void perform(() => invoke(wallet, 'wallet_switchEthereumChain'))}>切换到 {networkLabel(request.chainId, request.chainName)}</button>}
@@ -335,19 +335,24 @@ export function ConnectionPage({ id, approval, operation, statusUnavailable, ref
               {snapshot.accounts.map((a) => <option key={a} value={a}>{a}</option>)}
             </select>
           </label>}
-          <button disabled={busy || !account || snapshot.chain !== request.chainId} onClick={() => void perform(complete)}>同意连接</button>
         </>}
-        <button className="secondary" disabled={busy} onClick={() => void perform(async () => {
-          const executionId = await claim();
-          const result = await call<Connection>('/execution/reject', { id: executionId });
-          showDecision(result);
-        })}>拒绝本次连接</button>
+        <footer className="connection-actions">
+          <button className="secondary" disabled={busy} onClick={() => void perform(async () => {
+            const executionId = await claim();
+            const result = await call<Connection>('/execution/reject', { id: executionId });
+            showDecision(result);
+          })}>拒绝本次连接</button>
+          {!wallet && walletPicker}
+          {wallet && !busy && !snapshot?.accounts.length &&
+            <button onClick={() => void perform(() => prepareWallet(wallet))}>重试连接</button>}
+          {wallet && !!snapshot?.accounts.length &&
+            <button disabled={busy || !account || snapshot.chain !== request.chainId} onClick={() => void perform(complete)}>同意连接</button>}
+        </footer>
       </>}
       {request && canResume && !walletBlocked && !busy && <button onClick={() => void perform(resume)}>
         {execution?.phase === 'interrupted_ready' ? '继续连接' : recoveryAction}
       </button>}
       {pending && !available && !walletBlocked && <p>{execution?.phase.includes('calling') ? '正在等待钱包操作结束。' : '此请求已有连接操作，请在原页面核对进度。'}</p>}
-      <p role="status">{message || (busy ? '正在处理…' : !request ? '正在读取请求…' : '')}</p>
     </section>
     {!approval && <a href="/">浏览器授权管理</a>}
   </main>;
