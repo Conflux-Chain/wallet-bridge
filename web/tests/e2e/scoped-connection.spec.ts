@@ -53,7 +53,7 @@ test('a fresh wallet browser receives the same connection and confirms only once
     await wallet.getByRole('button', { name: /浏览器注入钱包/ }).click();
     await wallet.getByRole('button', { name: '切换到 Conflux eSpace Testnet（71）' }).click();
     await expect(wallet.getByText(account, { exact: true })).toBeVisible();
-    await expect(wallet.getByRole('combobox')).toHaveCount(0);
+    await expect(wallet.getByRole('radio')).toHaveCount(0);
     await expect(page.getByRole('button', { name: '复制完整链接' })).toBeVisible();
     await wallet.getByRole('button', { name: '同意连接' }).click();
     await expect(wallet.getByRole('heading', { name: '已同意连接' })).toBeVisible();

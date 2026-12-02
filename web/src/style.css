@@ -119,17 +119,23 @@ footer p { margin-bottom: 4px; }
   .actions button { width: 100%; }
 }
 
-.connection-page section { margin-top: 16px; }
-.connection-page dl { margin: 0; }
-.connection-page section[aria-label="连接操作"] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: start; }
-.connection-actions { justify-self: stretch; display: flex; justify-content: flex-end; flex-wrap: wrap; align-items: center; gap: 12px; }
+.connection-page { width: min(596px, calc(100% - 24px)); }
+.connection-card { margin: 0; padding: 24px clamp(15px, 4vw, 28px) 20px; }
+.connection-card h1 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 24px; letter-spacing: normal; }
+.connection-card h1 svg { width: 24px; height: 24px; color: #27665e; flex: none; }
+.connection-summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 16px 0 0; }
+.connection-summary div { display: grid; grid-template-columns: minmax(7em, 9em) minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.connection-summary dt { margin: 0; }
+.connection-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: start; }
+.connection-controls > :first-child:not(:empty), .connection-controls > .connect-wallet-choice { margin-top: 16px; }
+.connection-controls > .connect-wallet-choice, .connection-actions { justify-self: stretch; padding-top: 14px; border-top: 1px solid #dbe3ed; }
+.connection-card > section { padding: 16px 0 0; margin-top: 16px; border: 0; border-top: 1px solid #dbe3ed; border-radius: 0; box-shadow: none; }
+.connection-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
 .connection-actions button { min-height: 44px; }
 @media (max-width: 480px) {
-  .connection-actions { gap: 8px; }
+  .connection-summary div { grid-template-columns: 7em minmax(0, 1fr); gap: 6px; }
   .connection-actions button { padding-inline: 10px; }
 }
-.connection-page label, .connection-page select { max-width: 100%; }
-.connection-page select { display: block; margin: 8px 0; padding: 8px; font: inherit; }
 .connection-page a { display: inline-block; margin-top: 20px; }
 .connection-page [role=status]:empty { display: none; }
 .connect-wallet-choice { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
@@ -141,4 +147,14 @@ footer p { margin-bottom: 4px; }
 .connect-wallet-close:hover { background: #f3f6fa; color: #18283b; }
 .connect-wallet-dialog .wallet-option { width: 100%; text-align: start; }
 .connect-wallet-dialog .wallet-option:last-child { margin-bottom: 0; }
-.connection-page .connection-address { display: block; min-width: 0; }
+.connection-accounts { min-width: 0; justify-self: stretch; margin: 0; padding: 0; border: 0; }
+.connection-accounts legend { padding: 0; margin-bottom: 5px; color: #59697b; font-size: 13px; }
+.connection-accounts code { min-width: 0; max-width: 100%; overflow-wrap: anywhere; font-size: 13px; }
+.single-account { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; }
+.account-list { display: grid; gap: 6px; }
+.account-option { display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 46px; padding: 10px 12px; border: 1px solid #c6d1df; border-radius: 9px; cursor: pointer; }
+.account-option input { margin: 0; flex: none; accent-color: #27665e; }
+.account-option:has(:checked) { border-color: #27665e; background: #f2f8f6; }
+.account-option:has(:focus-visible) { outline: 3px solid #87bdb0; outline-offset: 2px; }
+.account-permissions, .connect-wallet-choice button.secondary { justify-self: start; min-height: 44px; padding: 6px 0; border: 0; color: #27665e; background: transparent; font-weight: 500; }
+.account-permissions:hover, .connect-wallet-choice button.secondary:hover { background: transparent; text-decoration: underline; }

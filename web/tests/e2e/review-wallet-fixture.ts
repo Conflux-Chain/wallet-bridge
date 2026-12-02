@@ -11,6 +11,7 @@ interface WalletFixture {
   replaceLegacy(): void;
   delayAccountRead(): void;
   finishAccountRead(): void;
+  requestAccountPermissions(): Promise<unknown>;
   switchMode: 'approve' | 'reject' | 'hold';
   finishSwitch(): void;
   sends: unknown[];
@@ -32,6 +33,7 @@ export async function install(page: Page, legacy = false, info = { name: '测试
       replaceLegacy: () => { Object.defineProperty(window, 'ethereum', { configurable: true, value: other }); },
       delayAccountRead: () => { delayed = true; },
       finishAccountRead: () => finish(),
+      requestAccountPermissions: async () => { throw { code: 4200 }; },
       switchMode: 'approve', finishSwitch: () => releaseSwitch(),
       sends: [], finishSend: result => settleSend(result),
     };
@@ -50,6 +52,10 @@ export async function install(page: Page, legacy = false, info = { name: '测试
           }
           if (method === 'eth_chainId') return fixture.chain;
           if (method === 'eth_requestAccounts') { fixture.accounts = [account]; return fixture.accounts; }
+          if (method === 'wallet_requestPermissions') {
+            if (JSON.stringify(params) !== '[{"eth_accounts":{}}]') throw Error('Unexpected account permissions');
+            return fixture.requestAccountPermissions();
+          }
           if (method === 'wallet_switchEthereumChain') {
             if (fixture.switchMode === 'reject') throw { code: 4001 };
             if (fixture.switchMode === 'hold') await new Promise<void>(resolve => { releaseSwitch = resolve; });
