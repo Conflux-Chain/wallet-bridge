@@ -1,0 +1,126 @@
+import { expect, test, type Page } from '@playwright/test';
+import { cli, connectionClient } from './bridge';
+import { install } from './review-wallet-fixture';
+import { account as a, to as b } from './transaction-fixture';
+
+const c = '0x' + 'ee'.repeat(20);
+const chooseOther = (page: Page) => page.getByRole('button', { name: '在钱包中选择其他账户' });
+const consent = (page: Page) => page.getByRole('button', { name: '同意连接' });
+const choices = (page: Page) => page.getByRole('combobox', { name: '本次连接账户' });
+
+async function openConnection(page: Page, authorized: string[]) {
+  const { id, url } = JSON.parse(await cli(['connect', '--no-open', '--no-wait', '--json', '--chain-id', '71']));
+  await page.goto(url);
+  await page.evaluate(accounts => { window.reviewWallet.accounts = accounts; }, authorized);
+  await page.getByRole('button', { name: '连接钱包' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /test\.wallet/ }).click();
+  await expect(chooseOther(page)).toBeEnabled();
+  return id as string;
+}
+
+async function approve(page: Page, id: string, address: string) {
+  await consent(page).click();
+  await expect(page.getByRole('heading', { name: '已同意连接' })).toBeVisible();
+  const { sessionId } = await connectionClient('connections/' + id);
+  expect(await connectionClient('sessions/' + sessionId)).toMatchObject({ account: address, chainId: '0x47', wallet: { rdns: 'test.wallet' } });
+  return sessionId as string;
+}
+
+test('three connections choose A, B and C, and the first transaction still requires A', async ({page}) => {
+  await install(page);
+  const first = await openConnection(page, []);
+  await expect(page.getByText(a, { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.reviewWallet.calls.filter(method => method.endsWith('/eth_requestAccounts')))).toHaveLength(1);
+  const firstSession = await approve(page, first, a);
+
+  for (const [authorized, next] of [[[a], b], [[a, b], c]] as const) {
+    const id = await openConnection(page, [...authorized]);
+    if (authorized.length === 2) {
+      await expect(choices(page)).toHaveValue('');
+      await choices(page).selectOption(b);
+    }
+    const interactiveCalls = () => page.evaluate(() => window.reviewWallet.calls.filter(method => !method.endsWith('/eth_accounts') && !method.endsWith('/eth_chainId')));
+    expect(await interactiveCalls()).toEqual([]);
+    await page.evaluate(address => {
+      window.reviewWallet.requestAccountPermissions = async () => {
+        window.reviewWallet.accounts.unshift(address);
+        return [{ parentCapability: 'eth_accounts' }];
+      };
+    }, next);
+    await chooseOther(page).click();
+    await expect(choices(page).getByRole('option', { name: next })).toBeAttached();
+    await expect(choices(page)).toBeEnabled();
+    await expect(choices(page)).toHaveValue('');
+    await expect(consent(page)).toBeDisabled();
+    expect((await connectionClient('connections/' + id)).state).toBe('pending');
+    expect(await interactiveCalls()).toEqual(['fixed/wallet_requestPermissions']);
+    await choices(page).selectOption(next);
+    await approve(page, id, next);
+  }
+
+  const tx = JSON.parse(await cli(['transaction', 'send', '--session-id', firstSession, '--from', a, '--to', b,
+    '--chain-id', '71', '--no-wait', '--no-open', '--json']));
+  await page.goto(tx.url);
+  await page.evaluate(([a, b, c]) => {
+    window.reviewWallet.accounts = [a, b, c];
+    window.reviewWallet.selectedAddress = c;
+    window.reviewWallet.event('accountsChanged');
+  }, [a, b, c]);
+  const send = page.getByRole('button', { name: '前往钱包确认' });
+  await expect(page.getByRole('group', { name: '账户纠正' })).toBeVisible();
+  await expect(send).toBeDisabled();
+  await page.evaluate(address => { window.reviewWallet.selectedAddress = address; window.reviewWallet.event('accountsChanged'); }, a);
+  await expect(send).toBeEnabled();
+  expect(await page.evaluate(() => window.reviewWallet.sends.length)).toBe(0);
+});
+
+test('canceling account selection retains an authorized choice and unsupported wallets can change accounts manually', async ({page}) => {
+  await install(page);
+  const id = await openConnection(page, [a, b]);
+  await choices(page).selectOption(b);
+  await page.evaluate(() => {
+    window.reviewWallet.requestAccountPermissions = async () => { throw { code: 4001 }; };
+  });
+  await chooseOther(page).click();
+  await expect(page.getByRole('status')).toContainText('已关闭钱包账户选择');
+  await expect(choices(page)).toHaveValue(b);
+  await expect(consent(page)).toBeEnabled();
+  await page.evaluate(() => {
+    window.reviewWallet.requestAccountPermissions = async () => { throw { code: -32601 }; };
+  });
+  await chooseOther(page).click();
+  await expect(page.getByRole('note')).toContainText('在本站的连接设置中授权或切换账户');
+  await page.evaluate(address => { window.reviewWallet.accounts = [address]; window.reviewWallet.event('accountsChanged'); }, c);
+  await expect(page.getByText(c, { exact: true })).toBeVisible();
+  expect((await connectionClient('connections/' + id)).state).toBe('pending');
+  await approve(page, id, c);
+});
+
+test('a revoked choice is discarded and a single replacement fits the narrow review', async ({page}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await install(page);
+  const id = await openConnection(page, [a, b]);
+  await choices(page).selectOption(b);
+  await page.evaluate(([a, c]) => {
+    window.reviewWallet.requestAccountPermissions = async () => {
+      window.reviewWallet.accounts = [a, c];
+      throw { code: 4001 };
+    };
+  }, [a, c]);
+  await chooseOther(page).click();
+  await expect(choices(page).getByRole('option', { name: b })).toHaveCount(0);
+  await expect(choices(page)).toBeEnabled();
+  await expect(choices(page)).toHaveValue('');
+  await expect(consent(page)).toBeDisabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.evaluate(address => {
+    window.reviewWallet.requestAccountPermissions = async () => {
+      window.reviewWallet.accounts = [address];
+      return [{ parentCapability: 'eth_accounts' }];
+    };
+  }, c);
+  await chooseOther(page).click();
+  await expect(page.getByText(c, { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await approve(page, id, c);
+});

@@ -49,6 +49,7 @@ export function ConnectionPage({ id, approval, operation, statusUnavailable, ref
   const [execution, setExecution] = useState<Execution>();
   const [snapshot, setSnapshot] = useState<Awaited<ReturnType<typeof walletState>>>();
   const [manualAccount, setManualAccount] = useState('');
+  const [manualAuthorization, setManualAuthorization] = useState(false);
   const account = snapshot?.accounts.length === 1 ? snapshot.accounts[0] : manualAccount;
   const [message, setMessage] = useState('');
   const [readError, setReadError] = useState('');
@@ -216,7 +217,7 @@ export function ConnectionPage({ id, approval, operation, statusUnavailable, ref
     return current.id;
   }
 
-  async function invoke(selected: DiscoveredWallet, method: string, claimedId?: string) {
+  async function invoke(selected: DiscoveredWallet, rpc: { method: string; params?: readonly unknown[] }, claimedId?: string) {
     const executionId = claimedId ?? await claim();
     const callId = newID();
     const permit = await call<{ invoke: boolean }>('/execution/begin', {
@@ -226,12 +227,32 @@ export function ConnectionPage({ id, approval, operation, statusUnavailable, ref
     previousCall.current = callId;
     try {
       if (!live.current) return;
-      await selected.provider.request(method === 'wallet_switchEthereumChain'
-        ? { method, params: [{ chainId: request!.chainId }] } : { method });
+      await selected.provider.request(rpc);
     } finally {
       await call('/execution/return', { id: executionId, callId });
     }
     if (live.current) await readWallet(selected);
+  }
+
+  async function chooseOtherAccount(selected: DiscoveredWallet) {
+    // A successful grant can expose several addresses without identifying the intended one.
+    setManualAccount('');
+    setManualAuthorization(false);
+    try {
+      await invoke(selected, { method: 'wallet_requestPermissions', params: [{ eth_accounts: {} }] });
+    } catch (error) {
+      const code = (error as { code?: number } | null)?.code;
+      if (code === 4001) {
+        setMessage('已关闭钱包账户选择。');
+      } else if (code === 4200 || code === -32601 || code === -32004) {
+        setManualAuthorization(true);
+      } else {
+        throw error;
+      }
+      // A closed popup can still coincide with a change to the site's permissions.
+      const current = await readWallet(selected);
+      if (current && current.accounts.includes(account)) setManualAccount(account);
+    }
   }
 
   async function prepareWallet(selected: DiscoveredWallet) {
@@ -239,9 +260,10 @@ export function ConnectionPage({ id, approval, operation, statusUnavailable, ref
     discovery.select(selected.id);
     setSnapshot(undefined);
     setManualAccount('');
+    setManualAuthorization(false);
     const executionId = await claim();
     const next = await readWallet(selected);
-    if (next?.accounts.length === 0) await invoke(selected, 'eth_requestAccounts', executionId);
+    if (next?.accounts.length === 0) await invoke(selected, { method: 'eth_requestAccounts' }, executionId);
   }
 
   async function complete() {
@@ -327,14 +349,19 @@ export function ConnectionPage({ id, approval, operation, statusUnavailable, ref
         {wallet && walletPicker}
         {wallet && snapshot && snapshot.accounts.length > 0 && <>
           <p>钱包当前网络 {networkLabel(snapshot.chain)}</p>
-          {snapshot.chain !== request.chainId && <button disabled={busy} onClick={() => void perform(() => invoke(wallet, 'wallet_switchEthereumChain'))}>切换到 {networkLabel(request.chainId, request.chainName)}</button>}
-          {snapshot.accounts.length === 1 && <dl className="connection-address"><div><dt>本次连接账户</dt><dd>{account}</dd></div></dl>}
-          {snapshot.accounts.length > 1 && <label>本次连接账户
-            <select value={account} disabled={busy} onChange={(e) => setManualAccount(e.target.value)}>
-              <option value="">请选择账户</option>
-              {snapshot.accounts.map((a) => <option key={a} value={a}>{a}</option>)}
-            </select>
-          </label>}
+          {snapshot.chain !== request.chainId && <button disabled={busy} onClick={() => void perform(() => invoke(wallet, { method: 'wallet_switchEthereumChain', params: [{ chainId: request.chainId }] }))}>切换到 {networkLabel(request.chainId, request.chainName)}</button>}
+          <div className={snapshot.accounts.length === 1 ? 'connection-accounts single-account' : 'connection-accounts'}>
+            {snapshot.accounts.length === 1
+              ? <dl className="connection-address"><div><dt>本次连接账户</dt><dd>{account}</dd></div></dl>
+              : <label>本次连接账户
+                  <select value={account} disabled={busy} onChange={(e) => setManualAccount(e.target.value)}>
+                    <option value="">请选择账户</option>
+                    {snapshot.accounts.map((a) => <option key={a} value={a}>{a}</option>)}
+                  </select>
+                </label>}
+            <button className="account-permissions" disabled={busy} onClick={() => void perform(() => chooseOtherAccount(wallet))}>在钱包中选择其他账户</button>
+          </div>
+          {manualAuthorization && <p role="note">请打开钱包扩展，在本站的连接设置中授权或切换账户。此页会自动更新。</p>}
         </>}
         <footer className="connection-actions">
           <button className="secondary" disabled={busy} onClick={() => void perform(async () => {
