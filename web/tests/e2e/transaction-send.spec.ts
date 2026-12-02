@@ -29,11 +29,17 @@ test('a double click sends one frozen payload and a lost hash response only repl
     else await route.continue();
   });
   await sendButton(page).evaluate(button => { (button as HTMLButtonElement).click(); (button as HTMLButtonElement).click(); });
-  await expect(page.getByText('等待钱包', { exact: true })).toBeVisible();
+  const footer = page.locator('.review-card footer');
+  await expect(footer.getByRole('status')).toHaveText('请在 测试钱包 中确认交易');
+  await expect(footer.locator('.wallet-spinner')).toHaveCSS('animation-name', 'wallet-turn');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(footer.locator('.wallet-spinner')).toHaveCSS('animation-name', 'none');
+  await expect(sendButton(page)).toHaveCount(0);
   expect(await page.evaluate(() => window.reviewWallet.sends)).toEqual([[tx]]);
   expect(await page.evaluate(() => window.reviewWallet.calls.filter(c => c.endsWith('/eth_sendTransaction')))).toEqual(['fixed/eth_sendTransaction']);
   await page.evaluate(hash => window.reviewWallet.finishSend({ hash }), txHash);
-  await expect(page.getByText(txHash, { exact: true })).toBeVisible();
+  await expect(footer.getByText(txHash, { exact: true })).toBeVisible();
+  await expect(footer.locator('.wallet-spinner')).toHaveCount(0);
   const result = await done;
   expect(result.code).toBe(0);
   expect(JSON.parse(result.stdout)).toMatchObject({id, state: 'sent', txHash});
@@ -84,6 +90,7 @@ test('lost send permission is retried with original IDs and never invokes the wa
   });
   await sendButton(page).click();
   await expect(page.getByText('结果未确定', { exact: true })).toBeVisible();
+  await expect(page.locator('.wallet-spinner')).toHaveCount(0);
   expect(permits).toHaveLength(2);
   expect(permits[1]).toEqual(permits[0]);
   expect(await countSends(page)).toBe(0);
@@ -134,6 +141,8 @@ test('refreshing the original tab delivers a saved hash after a service outage',
   await expect.poll(() => countSends(page)).toBe(1);
   await page.evaluate(hash => window.reviewWallet.finishSend({ hash }), txHash);
   await expect(page.getByRole('button', { name: '补交钱包结果' })).toBeVisible();
+  await expect(page.locator('.wallet-spinner')).toHaveCount(0);
+  await expect(page.getByRole('status')).toHaveText('钱包已返回');
   await page.unroute(endpoint);
   await page.reload();
   await expect(page.getByText(txHash, { exact: true })).toBeVisible();

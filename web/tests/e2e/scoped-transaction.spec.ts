@@ -143,7 +143,13 @@ test('copied transaction link keeps one sender and accepts its late hash after r
     await second.clock.fastForward(3500);
     await expect(send(second)).toBeDisabled();
     await send(page).evaluate(button => { (button as HTMLButtonElement).click(); (button as HTMLButtonElement).click(); });
-    await expect(page.getByRole('status')).toHaveText('等待钱包');
+    const card = page.getByRole('article', { name: '交易审阅' });
+    const footer = card.locator('footer');
+    await expect(footer.getByRole('status')).toHaveText('请在 测试钱包 中确认交易');
+    await expect(card.getByText('测试单笔交易', { exact: true })).toBeVisible();
+    await expect(card.getByRole('button', { name: '复制目标地址' })).toBeVisible();
+    await expect(card.getByText('Conflux eSpace Testnet（71）', { exact: true })).toBeVisible();
+    await expect(footer.getByRole('button')).toHaveCount(0);
     expect(await sends(page)).toBe(1);
     await second.clock.fastForward(3500);
     await expect(second.getByRole('alert')).toContainText('请回到发起方查询原请求');
@@ -155,10 +161,11 @@ test('copied transaction link keeps one sender and accepts its late hash after r
     await page.clock.fastForward(10_000);
     const release = page.getByRole('button', { name: '已处理钱包弹窗，解除占用' });
     await expect(release).toBeVisible({ timeout: 15000 });
+    await expect(footer.locator('.wallet-spinner')).toHaveCount(0);
     await release.click();
     await expect(page.getByRole('status')).toHaveText('结果未确定');
     await page.evaluate(result => window.reviewWallet.finishSend({ hash: result }), hash);
-    await expect(page.getByText(hash, { exact: true })).toBeVisible();
+    await expect(footer.getByText(hash, { exact: true })).toBeVisible();
     expect(await connectionClient('transactions/' + id)).toMatchObject({ state: 'sent', txHash: hash });
     expect(await sends(page)).toBe(1);
     expect((await page.request.get(origin + '/api/v1/browser/activity')).status()).toBe(401);

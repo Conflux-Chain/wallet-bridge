@@ -19,6 +19,7 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
   const [revision, setRevision] = useState(0);
   const [recoveredId, setRecoveredId] = useState('');
   const [sendInterrupted, setSendInterrupted] = useState(false);
+  const [walletCall, setWalletCall] = useState<'waiting' | 'returned'>();
   useEffect(() => {
     live.current = true;
     function leave() {
@@ -172,12 +173,15 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
         if (canInvoke) {
           try {
             const walletResult = invoke(permit.transaction);
+            if (live.current) setWalletCall('waiting');
             if (approval) onReceipt({ id: transaction, state: 'awaiting_wallet' });
             const hash = await walletResult;
             if (typeof hash === 'string' && /^0x[0-9a-fA-F]{64}$/.test(hash)) result = { txHash: hash };
           } catch (error) {
             const code = (error as { code?: number } | null)?.code;
             if (typeof code === 'number' && Number.isSafeInteger(code)) result = { errorCode: code };
+          } finally {
+            if (live.current) setWalletCall('returned');
           }
         }
       }
@@ -187,7 +191,7 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
     }, 'send');
   }
   return { progress, owned: !!owner.current, busy, recovering: working.current?.kind === 'recover',
-    sending: working.current?.kind === 'send', sendInterrupted, recoveredId, available, message, prepare, recover, send, acknowledge };
+    sending: working.current?.kind === 'send', walletCall, sendInterrupted, recoveredId, available, message, prepare, recover, send, acknowledge };
 }
 
 export type ReviewExecution = ReturnType<typeof useReviewExecution>;
