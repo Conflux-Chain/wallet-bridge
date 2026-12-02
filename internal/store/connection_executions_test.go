@@ -166,6 +166,7 @@ func TestConnectionExecutionMaintenanceRetainsWalletWait(t *testing.T) {
 	for _, reason := range []string{"heartbeat", "revocation", "grant expiry", "canceled", "request expiry", "restart"} {
 		for _, calling := range []bool{false, true} {
 			t.Run(fmt.Sprint(reason, "/", calling), func(t *testing.T) {
+				t.Parallel()
 				s := openTestStore(t, filepath.Join(t.TempDir(), "data"))
 				r, ref, now := executionFixture(t, s, 0)
 				claimExecution(t, s, ref, now)

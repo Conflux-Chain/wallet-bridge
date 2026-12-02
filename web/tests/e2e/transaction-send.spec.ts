@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { authorize, connectionClient, origin } from './bridge';
-import { createReview, waitingSend } from './transaction-fixture';
+import { createReview, newID, waitingSend } from './transaction-fixture';
 import { install } from './review-wallet-fixture';
 
 const txHash = '0x' + '72'.repeat(32);
@@ -152,8 +152,6 @@ for (const [outcome, state] of [[{ code: 4001 }, '用户已拒绝'], [{ code: 49
 }
 
 test('another profile releases the interrupted popup and the reauthorized original tab submits its late hash', async ({ page, browser, context }) => {
-  // Revocation can wait a full 30-second service maintenance cycle before the other profile can release the popup.
-  test.setTimeout(65_000);
   const id = await open(page);
   const original = (await (await page.request.get(origin + '/api/v1/status')).json()).browser.id;
   await sendButton(page).click();
@@ -167,6 +165,13 @@ test('another profile releases the interrupted popup and the reauthorized origin
   try {
     await authorize(other);
     await expect(other.getByRole('status')).toHaveText('浏览器已授权');
+    // A claim checks for revoked owners immediately. It must keep the outstanding send occupied.
+    const claim = await other.request.post(origin + '/api/v1/browser/transactions/' + id + '/execution', {
+      headers: { Origin: origin }, data: { action: 'claim', id: newID() },
+    });
+    expect(claim.status()).toBe(409);
+    expect((await claim.json()).code).toBe('execution_conflict');
+    expect((await connectionClient('transactions/' + id)).state).toBe('uncertain');
     await other.goto(origin + '/?transaction=' + id);
     await other.getByRole('button', { name: '已处理钱包弹窗，解除占用' }).click();
     await expect(other.getByRole('button', { name: '已处理钱包弹窗，解除占用' })).toHaveCount(0);

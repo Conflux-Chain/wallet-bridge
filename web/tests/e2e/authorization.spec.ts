@@ -123,6 +123,7 @@ test('invalidated and malformed links fail without leaving secrets in the addres
 });
 
 test('service restart preserves authorization and CLI revocation updates the page', async ({ page, context }) => {
+  await page.clock.install();
   await authorize(page);
   await expect(page.getByRole('status')).toHaveText('浏览器已授权');
   const before = (await context.cookies(origin + '/api/v1/status')).find((cookie) => cookie.name === 'wallet_bridge_browser')!;
@@ -138,7 +139,8 @@ test('service restart preserves authorization and CLI revocation updates the pag
   const status = await context.request.get(origin + '/api/v1/status');
   const id = (await status.json()).browser.id;
   await cli(['browser', 'revoke', id, '--json']);
-  await expect(page.getByRole('status')).toHaveText('需要浏览器授权', { timeout: 15_000 });
+  await page.clock.fastForward(10_000);
+  await expect(page.getByRole('status')).toHaveText('需要浏览器授权');
 });
 
 test('a lost exchange response is not replayed and can be checked safely', async ({ page }) => {

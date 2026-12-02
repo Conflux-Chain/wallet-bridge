@@ -16,6 +16,7 @@ test('a visible review follows silent wallet changes using only account and netw
     window.reviewWallet.chain = '0x1';
     window.reviewWallet.accounts = [address];
   }, to);
+  await page.clock.fastForward(3500);
   const networkRow = page.locator('.review-fields > div').filter({has: page.getByText('网络', {exact: true})});
   const senderRow = page.locator('.review-fields > div').filter({has: page.getByText('发送地址', {exact: true})});
   await expect(networkRow.getByRole('button', {name: '切换到 Conflux eSpace Testnet（71）'})).toBeVisible();
@@ -23,10 +24,12 @@ test('a visible review follows silent wallet changes using only account and netw
   await expect(senderRow.getByText(to, {exact: true})).toBeVisible();
   await expect(send).toBeDisabled();
   await page.evaluate(() => { window.reviewWallet.chain = '0x47'; });
+  await page.clock.fastForward(3500);
   await expect(networkRow.getByRole('group')).toHaveCount(0);
   await expect(senderRow.getByRole('group')).toBeVisible();
   await expect(send).toBeDisabled();
   await page.evaluate(address => { window.reviewWallet.accounts = [address]; }, account);
+  await page.clock.fastForward(3500);
   await expect(send).toBeEnabled();
   await expect(senderRow.getByRole('group')).toHaveCount(0);
   await expect(page.getByText(/^(固定发送账户可用|网络匹配)$/)).toHaveCount(0);

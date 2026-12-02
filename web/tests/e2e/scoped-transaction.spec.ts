@@ -127,10 +127,12 @@ test('a multi-account provider without a current account must resolve the sender
 
 test('copied transaction link keeps one sender and accepts its late hash after restart', async ({ page, browser }) => {
   const { id, url } = await issueLink(browser);
+  await page.clock.install();
   await install(page);
   await page.goto(url);
   const second = await browser.newPage();
   try {
+    await second.clock.install();
     await install(second);
     await second.goto(url);
     await expect(send(second)).toBeEnabled();
@@ -138,15 +140,19 @@ test('copied transaction link keeps one sender and accepts its late hash after r
     await page.evaluate(() => { window.reviewWallet.chain = '0x1'; window.reviewWallet.event('chainChanged'); });
     await page.getByRole('button', { name: /切换到/ }).click();
     await expect(send(page)).toBeEnabled();
+    await second.clock.fastForward(3500);
     await expect(send(second)).toBeDisabled();
     await send(page).evaluate(button => { (button as HTMLButtonElement).click(); (button as HTMLButtonElement).click(); });
     await expect(page.getByRole('status')).toHaveText('等待钱包');
     expect(await sends(page)).toBe(1);
+    await second.clock.fastForward(3500);
     await expect(second.getByRole('alert')).toContainText('请回到发起方查询原请求');
     expect(await sends(second)).toBe(0);
     await cli(['service', 'stop', '--json']);
     await cli(['service', 'ensure', '--json']);
     expect((await connectionClient('transactions/' + id)).state).toBe('uncertain');
+    // The sending tab learns about interruption on its next execution heartbeat.
+    await page.clock.fastForward(10_000);
     const release = page.getByRole('button', { name: '已处理钱包弹窗，解除占用' });
     await expect(release).toBeVisible({ timeout: 15000 });
     await release.click();

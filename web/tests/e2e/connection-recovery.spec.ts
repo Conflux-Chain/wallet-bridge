@@ -99,6 +99,8 @@ test('management page finds a canceled request and the late wallet result leaves
 });
 
 test('both connection links recover from a stopped service and observe cancellation', async ({ context, page }) => {
+  // Both tabs share this browser clock. The Bridge process uses real time.
+  await context.clock.install();
   const id = await createRequest('自动恢复测试');
   const { url } = await connectionClient('control/approval-links', { kind: 'connection', id });
   const management = await context.newPage();
@@ -111,6 +113,7 @@ test('both connection links recover from a stopped service and observe cancellat
   const stopped = JSON.parse(await cli(['service', 'stop', '--json']));
   expect(stopped.state).toBe('stopped');
   try {
+    await context.clock.fastForward(3500);
     for (const tab of [page, management]) {
       await expect(tab.getByRole('status')).toHaveText('正在重新连接…');
       await expect(tab.getByRole('button')).toHaveCount(0);
@@ -118,12 +121,14 @@ test('both connection links recover from a stopped service and observe cancellat
   } finally {
     await cli(['service', 'ensure', '--json']);
   }
+  await context.clock.fastForward(3500);
   for (const tab of [page, management]) {
     await expect(tab.getByText('自动恢复测试', {exact:true})).toBeVisible();
     await expect(tab.getByRole('button', {name:'重新检查请求'})).toHaveCount(0);
     expect(await tab.evaluate(() => window.reviewWallet.calls)).toEqual([]);
   }
   await connectionClient('connections/' + id + '/cancel', {});
+  await context.clock.fastForward(3500);
   await expect(management.getByRole('heading', {name:'调用方已取消连接'})).toBeVisible();
   await expect(page.getByRole('status')).toContainText('本次连接已结束或已到期');
 });
