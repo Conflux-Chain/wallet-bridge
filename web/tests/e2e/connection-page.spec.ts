@@ -190,6 +190,40 @@ test('opening the selector is passive and a single account becoming multiple req
   expect(await page.evaluate(() => window.reviewWallet.calls.filter(call => call.endsWith('/eth_requestAccounts')))).toEqual([]);
 });
 
+test('visible connection follows silent wallet changes and waits for explicit consent', async ({page}) => {
+  await install(page);
+  const {id, url} = JSON.parse(await cli([...connectArgs, '--no-wait']));
+  await page.goto(url);
+  await page.evaluate(accounts => { window.reviewWallet.accounts = accounts; }, [first, second]);
+  await page.getByRole('button', {name: '连接钱包'}).click();
+  await page.getByRole('button', {name: /test\.wallet/}).click();
+  const choices = page.getByRole('combobox', {name: '本次连接账户'});
+  await choices.selectOption(second);
+  const consent = page.getByRole('button', {name: '同意连接'});
+  await expect(consent).toBeEnabled();
+
+  await page.evaluate(() => {
+    window.reviewWallet.chain = '0x1';
+    window.reviewWallet.calls.length = 0;
+  });
+  await expect(page.getByRole('button', {name: '切换到 Conflux eSpace Testnet（71）'})).toBeVisible();
+  await expect(consent).toBeDisabled();
+  await expect(choices).toHaveValue(second);
+  await page.evaluate(address => {
+    window.reviewWallet.chain = '0x47';
+    window.reviewWallet.accounts = [address];
+  }, first);
+  await expect(page.getByText(first, {exact: true})).toBeVisible();
+  await expect(consent).toBeEnabled();
+  const reads = await page.evaluate(() => [...new Set(window.reviewWallet.calls)].sort());
+  expect(reads).toEqual(['fixed/eth_accounts', 'fixed/eth_chainId']);
+  expect((await client('connections/' + id)).state).toBe('pending');
+  await consent.click();
+  await expect(page.getByRole('heading', {name: '已同意连接'})).toBeVisible();
+  const result = await client('connections/' + id);
+  expect(await client('sessions/' + result.sessionId)).toMatchObject({account: first, chainId: '0x47'});
+});
+
 test('wallet events update the account and network even if an older read returns later', async ({page}) => {
   await install(page);
   const {id, url} = JSON.parse(await cli([...connectArgs, '--no-wait']));

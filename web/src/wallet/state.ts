@@ -1,5 +1,17 @@
 import type { EIP1193Provider } from './discovery';
 
+// Bound read-only RPCs. Permission, network switching and signing can wait for the user.
+export async function readWithTimeout<T>(request: Promise<T>): Promise<T> {
+  let timer: number | undefined;
+  try {
+    return await Promise.race([request, new Promise<never>((_, reject) => {
+      timer = window.setTimeout(() => reject(new Error('钱包读取超时')), 3000);
+    })]);
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 export async function walletAccounts(provider: EIP1193Provider) {
   const accounts = await provider.request({ method: 'eth_accounts' });
   if (!Array.isArray(accounts) || !accounts.every((a): a is string => typeof a === 'string' && /^0x[0-9a-f]{40}$/i.test(a))) {

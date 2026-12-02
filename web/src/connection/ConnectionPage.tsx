@@ -7,7 +7,7 @@ import type { DiscoveredWallet } from '../wallet/discovery';
 import { useWalletDiscovery } from '../wallet/useWalletDiscovery';
 import { WalletBrowserGuide } from '../wallet/WalletBrowserGuide';
 import { ConnectWalletButton } from './ConnectWalletButton';
-import { walletState } from '../wallet/state';
+import { readWithTimeout, walletState } from '../wallet/state';
 import { networkLabel } from '../wallet/networks';
 
 const terminal = { succeeded: '已同意连接', rejected: '已拒绝本次连接', canceled: '调用方已取消连接', expired: '连接请求已到期' };
@@ -127,7 +127,7 @@ export function ConnectionPage({ id, approval, operation, statusUnavailable, ref
     const stamp = ++revision.current;
     const current = () => live.current && stamp === revision.current && discovery.getSnapshot().selectedId === selected.id;
     try {
-      const next = await walletState(selected.provider);
+      const next = await readWithTimeout(walletState(selected.provider));
       if (!current()) return;
       setSnapshot(next);
       setManualAccount(value => next.accounts.length > 1 && next.accounts.includes(value) ? value : '');
@@ -135,7 +135,6 @@ export function ConnectionPage({ id, approval, operation, statusUnavailable, ref
     } catch (error) {
       if (!current()) return;
       setSnapshot(undefined);
-      setManualAccount('');
       throw error;
     }
   }, [discovery]);
@@ -143,26 +142,44 @@ export function ConnectionPage({ id, approval, operation, statusUnavailable, ref
   useEffect(() => {
     if (!wallet || request?.state !== 'pending') return;
     const provider = wallet.provider;
-    const update = () => {
-      void readWallet(wallet).then(next => {
-        if (next?.accounts.length && next.chain === request.chainId && !op.current) setMessage('');
-      }).catch(error => setMessage(errorMessage(error)));
+    const retrying = '暂时无法读取钱包状态，正在重新连接…';
+    const disconnected = '钱包已断开。请打开钱包后重试连接。';
+    let activeReads = 0;
+    const update = async (periodic: boolean) => {
+      activeReads++;
+      try {
+        const next = await readWallet(wallet);
+        if (!next || op.current) return;
+        if (!periodic && next.accounts.length && next.chain === request.chainId) setMessage('');
+        else setMessage(previous => previous === retrying || previous === disconnected ? '' : previous);
+      } catch {
+        setMessage(retrying);
+      } finally {
+        activeReads--;
+      }
     };
-    const focus = () => { if (!op.current) update(); };
+    const walletChanged = () => { void update(false); };
+    const visible = () => document.visibilityState === 'visible' && !op.current;
+    const focus = () => { if (visible()) walletChanged(); };
     function disconnect() {
       revision.current++;
       setSnapshot(undefined);
       setManualAccount('');
-      setMessage('钱包已断开。请打开钱包后重试连接。');
+      setMessage(disconnected);
     }
     const events = ['accountsChanged', 'chainChanged', 'connect'];
-    for (const event of events) provider.on(event, update);
+    for (const event of events) provider.on(event, walletChanged);
     provider.on('disconnect', disconnect);
     window.addEventListener('focus', focus);
+    document.addEventListener('visibilitychange', focus);
+    const poll = window.setInterval(() => { if (visible() && activeReads === 0) void update(true); }, 3500);
     return () => {
-      for (const event of events) provider.removeListener(event, update);
+      revision.current++;
+      window.clearInterval(poll);
+      for (const event of events) provider.removeListener(event, walletChanged);
       provider.removeListener('disconnect', disconnect);
       window.removeEventListener('focus', focus);
+      document.removeEventListener('visibilitychange', focus);
     };
   }, [wallet, request?.state, request?.chainId, readWallet]);
 
