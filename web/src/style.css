@@ -121,7 +121,13 @@ footer p { margin-bottom: 4px; }
 
 .connection-page section { margin-top: 16px; }
 .connection-page dl { margin: 0; }
-.connection-page section[aria-label="连接操作"] { display: grid; gap: 12px; justify-items: start; }
+.connection-page section[aria-label="连接操作"] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: start; }
+.connection-actions { justify-self: stretch; display: flex; justify-content: flex-end; flex-wrap: wrap; align-items: center; gap: 12px; }
+.connection-actions button { min-height: 44px; }
+@media (max-width: 480px) {
+  .connection-actions { gap: 8px; }
+  .connection-actions button { padding-inline: 10px; }
+}
 .connection-page label, .connection-page select { max-width: 100%; }
 .connection-page select { display: block; margin: 8px 0; padding: 8px; font: inherit; }
 .connection-page a { display: inline-block; margin-top: 20px; }
