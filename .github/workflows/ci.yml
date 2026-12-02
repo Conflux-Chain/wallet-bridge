@@ -13,7 +13,47 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  review:
+    name: Check PR scope and documentation
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.changes.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 2
+      - id: changes
+        name: Classify the changes introduced by the PR
+        shell: bash
+        run: |
+          # The first parent of the PR merge commit is the target branch.
+          git diff --no-renames --name-only -z HEAD^1 HEAD > "$RUNNER_TEMP/pr-paths"
+          docs_only=true
+          while IFS= read -r -d '' path; do
+            case "$path" in
+              docs/swagger/*) ;;
+              README.md|AGENTS.md|docs/*.md) continue ;;
+            esac
+            docs_only=false
+            break
+          done < "$RUNNER_TEMP/pr-paths"
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+      - name: Check Markdown patch formatting
+        if: steps.changes.outputs.docs_only == 'true'
+        run: git diff --check HEAD^1 HEAD
+      - name: Check repository links and heading anchors
+        if: steps.changes.outputs.docs_only == 'true'
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2
+        with:
+          lycheeVersion: v0.24.2
+          args: --offline --include-fragments --no-progress 'README.md' 'AGENTS.md' 'docs/**/*.md'
+
   build:
+    needs: review
+    if: >-
+      !cancelled() && (github.event_name == 'push' ||
+      (needs.review.result == 'success' && needs.review.outputs.docs_only == 'false'))
     name: build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
