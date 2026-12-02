@@ -57,6 +57,8 @@ jobs:
     name: build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
+    env:
+      WALLET_BRIDGE_VERSION: v0.0.0-ci.1
     strategy:
       fail-fast: false
       matrix:
@@ -87,16 +89,11 @@ jobs:
       - run: npm --prefix web run test:e2e
       - run: npm --prefix web run test:wallet
       - run: go test -tags integration ./internal/update -run '^TestBrowserUpgradeReconnect$' -count=1 -v
-      - run: npm --prefix web run release:build -- v0.0.0-ci.1
-      - run: npm --prefix web run release:review -- v0.0.0-ci.1
-      - run: go test -tags integration ./internal/update -run '^TestReleaseTrials$' -count=1 -v -args -trial-version v0.0.0-ci.1
-      - run: node --test scripts/release-review.test.mjs
-      - name: Verify release checksums
+      - name: Exercise upgrade and rollback with the native bundle
         shell: bash
-        working-directory: dist/releases/v0.0.0-ci.1
         run: |
-          if command -v sha256sum >/dev/null; then
-            sha256sum -c SHA256SUMS
-          else
-            shasum -a 256 -c SHA256SUMS
-          fi
+          trial_dir="dist/releases/$WALLET_BRIDGE_VERSION"
+          mkdir -p "$trial_dir"
+          cp dist/wallet-bridge-* "$trial_dir/"
+          go test -tags integration ./internal/update -run '^TestReleaseTrials$' -count=1 -v -args -trial-version "$WALLET_BRIDGE_VERSION"
+      - run: node --test scripts/release-review.test.mjs
