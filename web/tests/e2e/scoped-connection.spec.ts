@@ -146,7 +146,13 @@ test('completed connections offer a user-initiated close with a manual fallback'
       await expect(popup.getByRole('heading', { name: '已拒绝本次连接' })).toBeVisible();
       await popup.close();
     } else {
-      await Promise.all([popup.waitForEvent('close'), close.click()]);
+      // Chromium can close the target before Playwright acknowledges the click.
+      await Promise.all([
+        popup.waitForEvent('close'),
+        close.click().catch(error => {
+          if (!String(error).includes('Target page, context or browser has been closed')) throw error;
+        }),
+      ]);
     }
   }
   const { url } = await pendingLink();
