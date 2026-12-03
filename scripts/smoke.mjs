@@ -88,6 +88,7 @@ try {
   await withMCP({ binary: installed, env, clientInfo: { name: 'smoke', version: '1' } }, async (init, request) => {
     assert.equal(init.serverInfo.name, 'wallet-bridge');
     assert.match(init.instructions, /one short sentence in the user's language/);
+    assert.match(init.instructions, /pending transaction.*Markdown blockquote card.*heading.*intent.*funds line.*decimal chain ID.*original approval link/);
     assert.match(init.instructions, /wallet extension.*copyLink=true.*#approval fragment.*code block.*在系统默认浏览器继续/);
     assert.equal(init.serverInfo.version, info.version);
     assert.ok(init.capabilities.tools);
@@ -99,7 +100,12 @@ try {
     const create = tools.find(tool => tool.name === 'create_connection');
     assert.deepEqual([...create.inputSchema.required].sort(), ['chainId', 'requestId']);
     assert.equal(create.inputSchema.additionalProperties, false);
-    const txSchema = tools.find(tool => tool.name === 'create_transaction').inputSchema;
+    const createTx = tools.find(tool => tool.name === 'create_transaction');
+    assert.match(createTx.description, /native amount and recipient/);
+    assert.match(createTx.description, /still-valid quote.*same transaction/);
+    assert.match(createTx.description, /missing, stale.*still offer review/);
+    assert.match(createTx.description, /known zeros.*intended test amount/);
+    const txSchema = createTx.inputSchema;
     assert.deepEqual([...txSchema.required].sort(), ['requestId', 'sessionId', 'transaction']);
     assert.deepEqual([...txSchema.properties.transaction.required].sort(), ['chainId', 'from', 'to']);
     assert.equal(txSchema.properties.transaction.additionalProperties, false);
