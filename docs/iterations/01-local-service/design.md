@@ -15,6 +15,8 @@
 | Go | 1.27.4，固定于 go.mod |
 | 前端工具 | Node.js 24.19.0、npm 11.17.0；依赖固定于 web/package.json 和 package-lock.json |
 
+正常停机时，服务关闭浏览器已建立、尚未开始处理首个 HTTP 请求的连接。已进入 HTTP 处理程序的请求按正常关闭流程完成响应，然后释放数据库和服务锁。
+
 系统版本下限由用户确认，依据 [Go 最低系统要求](https://go.dev/wiki/MinimumRequirements)。Vite 的 Node.js 要求已按[官方说明](https://vite.dev/guide/)及实际依赖版本核对；构建结果不代替最低系统版本验收。
 
 ## 2. 进程与就绪
