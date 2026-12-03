@@ -10,15 +10,21 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const walletBrowserHint = "Open this link in the browser with your wallet extension. In an in-app browser, select 在系统默认浏览器继续 to open the same request in your system default browser. If the button is unavailable, copy the original URL into the wallet browser."
-
-func approvalPrompt(kind, url, expiresAt string) string {
-	return fmt.Sprintf("\n[Open the %s request](%s)\nApproval expires at %s\n%s", kind, url, expiresAt, walletBrowserHint)
+func approvalPrompt(action, url string, copyLink bool) string {
+	if copyLink {
+		return "```text\n" + url + "\n```"
+	}
+	return fmt.Sprintf("[%s](%s) in the browser with your wallet extension (ask for the full link to copy).", action, url)
 }
 
 func Run(ctx context.Context, info buildinfo.Info, dataDir string) error {
 	server := sdk.NewServer(&sdk.Implementation{Name: "wallet-bridge", Version: info.Version}, &sdk.ServerOptions{
-		Instructions: "For a pending request, show the exact returned URL as a clickable link and a copyable address, including its #approval fragment. Tell the user in their language to open it in the browser with their wallet extension. If their chat app opens the link internally, point them to 在系统默认浏览器继续 (continue in the system default browser). To resume, look up the original request ID.",
+		Instructions: "Present a pending approval link in one short sentence in the user's language. " +
+			"Use the action as the link label (Connect wallet or Review transaction) and tell the user to open it in the browser with their wallet extension. " +
+			"Mention briefly that they can ask for the full link to copy. Let the user open it. Their chat client controls where links open. " +
+			"If they ask to copy the URL, report an in-app browser, need another browser profile or cannot use a clickable link, " +
+			"call get_connection or get_transaction with the original request ID and copyLink=true. Show the returned URL including its #approval fragment on its own line in a code block. " +
+			"If the request has ended, report its state. In an in-app browser the page also offers 在系统默认浏览器继续.",
 		Capabilities: &sdk.ServerCapabilities{Tools: &sdk.ToolCapabilities{}},
 	})
 	tools := walletTools{dataDir: dataDir, uiEmbedded: info.UIEmbedded}

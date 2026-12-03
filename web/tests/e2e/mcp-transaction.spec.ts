@@ -30,8 +30,11 @@ test('MCP creates one immutable review for raw calldata and replays it after Ses
     expect(url.startsWith(locator + '#approval=')).toBe(true);
     expect(receipt).toMatchObject({ id: requestId, sessionId, state: 'pending', intent: '', clientName: options.clientInfo.title,
       transaction: { ...transaction, chainId: '0x47', value: '0x0' } });
-    expect(result.content[0].text).toContain('](' + url + ')');
-    expect(result.content[0].text).toContain('在系统默认浏览器继续');
+    expect(result.content[0].text).toContain(`[Review transaction](${url})`);
+    expect(result.content[0].text).toContain('ask for the full link to copy');
+    const copy = await request('tools/call', {name: 'get_transaction', arguments: {requestId, copyLink: true}});
+    expect(copy.content[0].text.split('\n')).toEqual(['```text', url, '```']);
+    expect(copy.structuredContent).toEqual(receipt);
     await page.context().clearCookies();
     await install(page);
     await page.goto(url);
@@ -99,7 +102,7 @@ test('MCP follows the original wallet handoff through uncertainty to a late hash
     expect(waiting.structuredContent).not.toHaveProperty('url');
     expect(waiting.content[0].text).not.toContain(origin);
     await cli(['service', 'stop', '--json']);
-    const uncertain = await call('get_transaction');
+    const uncertain = await request('tools/call', {name: 'get_transaction', arguments: {requestId, copyLink: true}});
     expect(uncertain.structuredContent).toMatchObject({id: requestId, state: 'uncertain'});
     expect(uncertain.structuredContent.txHash).toBeUndefined();
     expect(uncertain.structuredContent).not.toHaveProperty('url');
