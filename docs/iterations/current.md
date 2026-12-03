@@ -4,4 +4,6 @@
 
 [本轮范围](10-round-four-feedback/spec.md) · [处理方案](10-round-four-feedback/design.md) · [分步计划](10-round-four-feedback/plan.md) · [原始反馈](../local-trials/v0.1.0/round-04/feedback.md#新反馈)
 
-第 19～22 项均已通过用户验收。[第 22 项](../local-trials/v0.1.0/round-04/feedback.md#第-22-项--卡片与-bridge-ui-的语言)的中文和英文场景已由用户在 Codex 中确认。已从 `main` 构建[第 5 轮本地候选包](../local-trials/v0.1.0/round-05/guide.md)，正式发布待用户确认。
+用户已在 Codex 中完成 `v0.1.0` 第 5 轮候选包的整包验收，第 19～22 项均通过。[第 5 轮验收记录](../local-trials/v0.1.0/round-05/feedback.md)
+
+2026-12-03 已发布首个稳定版 [Wallet Bridge v0.1.0](https://github.com/Conflux-Chain/wallet-bridge/releases/tag/v0.1.0)。标签指向第 5 轮验收提交 `a0c2816`。发布后重新下载了三平台程序与 `SHA256SUMS`，四份文件的摘要均与验收原包一致。
