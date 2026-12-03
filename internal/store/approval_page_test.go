@@ -64,12 +64,12 @@ func TestApprovalPageConnectionDecision(t *testing.T) {
 func TestTransactionApprovalOwnerMigration(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "data")
 	old := openConnectionSchema(t, dir, 13)
-	req := createPendingConnection(t, old, 1)
+	req := seedMigrationConnection(t, old, 1)
 	at := req.CreatedAt.Add(time.Second)
 	ref := app.ConnectionExecutionRef{ConnectionID: req.ID, ID: strings.Repeat("a", 32), ApprovalPageID: strings.Repeat("b", 32)}
-	claimExecution(t, old, ref, at)
 	call := app.ConnectionCallRef{ConnectionExecutionRef: ref, CallID: strings.Repeat("c", 32)}
-	if _, err := old.BeginConnectionCall(t.Context(), call, "", at); err != nil {
+	if _, err := old.db.Exec(`INSERT INTO wallet_executions (connection_id, id, approval_page_id, phase, last_seen_at, call_id)
+VALUES (?, ?, ?, 'calling', ?, ?)`, req.ID, ref.ID, ref.ApprovalPageID, at.UnixMilli(), call.CallID); err != nil {
 		t.Fatal(err)
 	}
 	old.Close()

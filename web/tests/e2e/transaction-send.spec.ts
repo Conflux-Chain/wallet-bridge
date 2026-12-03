@@ -4,7 +4,7 @@ import { createReview, newID, waitingSend } from './transaction-fixture';
 import { install } from './review-wallet-fixture';
 
 const txHash = '0x' + '72'.repeat(32);
-const sendButton = (page: Page) => page.getByRole('button', { name: '前往钱包确认' });
+const sendButton = (page: Page) => page.getByRole('button', { name: 'Confirm in wallet' });
 const countSends = (page: Page) => page.evaluate(() => window.reviewWallet.sends.length);
 
 async function open(page: Page) {
@@ -30,7 +30,7 @@ test('a double click sends one frozen payload and a lost hash response only repl
   });
   await sendButton(page).evaluate(button => { (button as HTMLButtonElement).click(); (button as HTMLButtonElement).click(); });
   const footer = page.locator('.review-card footer');
-  await expect(footer.getByRole('status')).toHaveText('请在 测试钱包 中确认交易');
+  await expect(footer.getByRole('status')).toHaveText('Confirm the transaction in 测试钱包');
   await expect(footer.locator('.wallet-spinner')).toHaveCSS('animation-name', 'wallet-turn');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(footer.locator('.wallet-spinner')).toHaveCSS('animation-name', 'none');
@@ -46,7 +46,7 @@ test('a double click sends one frozen payload and a lost hash response only repl
   expect(reports).toHaveLength(2);
   expect(reports[1]).toEqual(reports[0]);
   await page.reload();
-  await expect(page.getByText('已发送', { exact: true })).toBeVisible();
+  await expect(page.getByText('Sent', { exact: true })).toBeVisible();
   expect(await countSends(page)).toBe(0);
 });
 
@@ -56,7 +56,7 @@ test('an account change before clicking and a chain change during handoff both b
   await sendButton(page).click();
   await expect(sendButton(page)).toBeDisabled();
   expect((await connectionClient('transactions/' + id)).state).toBe('pending');
-  await page.getByRole('button', { name: '授权访问账户' }).click();
+  await page.getByRole('button', { name: 'Authorize account access' }).click();
   await expect(sendButton(page)).toBeEnabled();
   await page.route('**/' + id + '/send', async route => {
     const response = await route.fetch();
@@ -65,7 +65,7 @@ test('an account change before clicking and a chain change during handoff both b
     await route.fulfill({ response });
   }, { times: 1 });
   await sendButton(page).click();
-  const correction = page.getByRole('button', { name: /切换到.*71/ });
+  const correction = page.getByRole('button', { name: /Switch to.*71/ });
   await expect(correction).toBeEnabled();
   expect((await connectionClient('transactions/' + id)).state).toBe('pending');
   expect(await countSends(page)).toBe(0);
@@ -89,7 +89,7 @@ test('lost send permission is retried with original IDs and never invokes the wa
     else await route.fulfill({ response });
   });
   await sendButton(page).click();
-  await expect(page.getByText('结果未确定', { exact: true })).toBeVisible();
+  await expect(page.getByText('Outcome uncertain', { exact: true })).toBeVisible();
   await expect(page.locator('.wallet-spinner')).toHaveCount(0);
   expect(permits).toHaveLength(2);
   expect(permits[1]).toEqual(permits[0]);
@@ -105,9 +105,9 @@ test('a second matching provider announced during the final heartbeat blocks the
     await route.continue();
   });
   await sendButton(page).click();
-  await expect(page.getByText(/多个钱包使用相同/)).toBeVisible();
+  await expect(page.getByText(/Multiple wallets report the same/)).toBeVisible();
   await expect.poll(async () => (await connectionClient('transactions/' + id)).state).toBe('pending');
-  await page.getByRole('button', { name: '取消这笔交易' }).click();
+  await page.getByRole('button', { name: 'Cancel transaction' }).click();
   await expect.poll(async () => (await connectionClient('transactions/' + id)).state).toBe('canceled');
   expect(await countSends(page)).toBe(0);
 });
@@ -116,7 +116,7 @@ test('replacing the legacy wallet after the permit never invokes the replacement
   const id = await createReview(page, '0x47', {}, undefined, { kind: 'legacy', name: '浏览器注入钱包' });
   await install(page, true);
   await page.goto('/?transaction=' + id);
-  const confirmWallet = page.getByRole('button', { name: '使用当前注入钱包' });
+  const confirmWallet = page.getByRole('button', { name: 'Use current injected wallet' });
   await confirmWallet.click();
   await page.route('**/' + id + '/send', async route => {
     const response = await route.fetch();
@@ -128,8 +128,8 @@ test('replacing the legacy wallet after the permit never invokes the replacement
   await expect(confirmWallet).toBeVisible();
   await expect.poll(async () => (await connectionClient('transactions/' + id)).state).toBe('pending');
   expect(await page.evaluate(() => window.reviewWallet.calls.some(method => method.startsWith('other/')))).toBe(false);
-  await page.getByRole('button', { name: '取消这笔交易' }).click();
-  await expect(page.getByText('已取消', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel transaction' }).click();
+  await expect(page.getByText('Canceled', { exact: true })).toBeVisible();
   expect(await countSends(page)).toBe(0);
 });
 
@@ -140,16 +140,16 @@ test('refreshing the original tab delivers a saved hash after a service outage',
   await sendButton(page).click();
   await expect.poll(() => countSends(page)).toBe(1);
   await page.evaluate(hash => window.reviewWallet.finishSend({ hash }), txHash);
-  await expect(page.getByRole('button', { name: '补交钱包结果' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Submit wallet result' })).toBeVisible();
   await expect(page.locator('.wallet-spinner')).toHaveCount(0);
-  await expect(page.getByRole('status')).toHaveText('钱包已返回');
+  await expect(page.getByRole('status')).toHaveText('Wallet responded');
   await page.unroute(endpoint);
   await page.reload();
   await expect(page.getByText(txHash, { exact: true })).toBeVisible();
   expect(await countSends(page)).toBe(0);
 });
 
-for (const [outcome, state] of [[{ code: 4001 }, '用户已拒绝'], [{ code: 4900 }, '结果未确定'], [{ hash: '0x01' }, '结果未确定']] as const) {
+for (const [outcome, state] of [[{ code: 4001 }, 'Rejected by user'], [{ code: 4900 }, 'Outcome uncertain'], [{ hash: '0x01' }, 'Outcome uncertain']] as const) {
   test('wallet outcome ' + JSON.stringify(outcome) + ' is recorded on the original request', async ({ page }) => {
     await open(page);
     await sendButton(page).click();
@@ -168,12 +168,12 @@ test('another profile releases the interrupted popup and the reauthorized origin
   const logout = await page.request.post(origin + '/api/v1/browser/logout', { headers: { Origin: origin }, data: {} });
   expect(logout.ok()).toBe(true);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect(page.getByText('需要浏览器授权', { exact: true })).toBeVisible();
+  await expect(page.getByText('Browser authorization required', { exact: true })).toBeVisible();
 
   const other = await browser.newPage();
   try {
     await authorize(other);
-    await expect(other.getByRole('status')).toHaveText('浏览器已授权');
+    await expect(other.getByRole('status')).toHaveText('Browser authorized');
     // A claim checks for revoked owners immediately. It must keep the outstanding send occupied.
     const claim = await other.request.post(origin + '/api/v1/browser/transactions/' + id + '/execution', {
       headers: { Origin: origin }, data: { action: 'claim', id: newID() },
@@ -182,16 +182,16 @@ test('another profile releases the interrupted popup and the reauthorized origin
     expect((await claim.json()).code).toBe('execution_conflict');
     expect((await connectionClient('transactions/' + id)).state).toBe('uncertain');
     await other.goto(origin + '/?transaction=' + id);
-    await other.getByRole('button', { name: '已处理钱包弹窗，解除占用' }).click();
-    await expect(other.getByRole('button', { name: '已处理钱包弹窗，解除占用' })).toHaveCount(0);
+    await other.getByRole('button', { name: 'I handled the wallet prompt – release the wallet' }).click();
+    await expect(other.getByRole('button', { name: 'I handled the wallet prompt – release the wallet' })).toHaveCount(0);
     expect((await connectionClient('transactions/' + id)).state).toBe('uncertain');
     await page.evaluate(hash => window.reviewWallet.finishSend({ hash }), txHash);
     await expect.poll(() => page.evaluate(id => !!sessionStorage.getItem('wallet-bridge.result.' + id), id)).toBe(true);
     const auth = await context.newPage();
     await authorize(auth);
-    await expect(auth.getByRole('status')).toHaveText('浏览器已授权');
+    await expect(auth.getByRole('status')).toHaveText('Browser authorized');
     expect((await (await auth.request.get(origin + '/api/v1/status')).json()).browser.id).not.toBe(original);
-    await page.getByRole('button', { name: '重新检查' }).click();
+    await page.getByRole('button', { name: 'Check again' }).click();
     await expect(page.getByText(txHash, { exact: true })).toBeVisible();
     await expect(other.getByText(txHash, { exact: true })).toBeVisible();
     expect(await countSends(page)).toBe(1);

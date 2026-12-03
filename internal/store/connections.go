@@ -14,7 +14,7 @@ import (
 
 var _ app.ConnectionStore = (*Store)(nil)
 
-const connectionSelect = `SELECT r.id, r.client_name, r.intent, r.chain_id, r.chain_name,
+const connectionSelect = `SELECT r.id, r.client_name, r.intent, r.ui_language, r.chain_id, r.chain_name,
 r.state, r.created_at, r.expires_at, r.finished_at, s.id
 FROM connection_requests r LEFT JOIN sessions s ON s.connection_id = r.id`
 
@@ -30,8 +30,8 @@ func (s *Store) CreateConnectionRequest(ctx context.Context, request app.Connect
 		return app.ErrInvalidConnectionRequest
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO connection_requests
-(id, client_name, intent, chain_id, chain_name, state, created_at, expires_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, request.ID, request.ClientName, request.Intent,
+(id, client_name, intent, ui_language, chain_id, chain_name, state, created_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, request.ID, request.ClientName, request.Intent, request.UILanguage,
 		request.ChainID, request.ChainName, request.State, request.CreatedAt.UnixMilli(), request.ExpiresAt.UnixMilli())
 	var failure *sqlite.Error
 	if errors.As(err, &failure) && (failure.Code() == sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY || failure.Code() == sqlite3.SQLITE_CONSTRAINT_UNIQUE) {
@@ -53,7 +53,7 @@ func scanConnection(row interface{ Scan(...any) error }) (app.ConnectionRequest,
 	var created, expires int64
 	var finished sql.NullInt64
 	var sessionID sql.NullString
-	err := row.Scan(&request.ID, &request.ClientName, &request.Intent, &request.ChainID, &request.ChainName,
+	err := row.Scan(&request.ID, &request.ClientName, &request.Intent, &request.UILanguage, &request.ChainID, &request.ChainName,
 		&request.State, &created, &expires, &finished, &sessionID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return app.ConnectionRequest{}, app.ErrConnectionRequestNotFound

@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { useEffect, useState } from 'react';
 import { browserRequest, type BrowserStatus } from './api/browser';
 import { networkLabel } from './wallet/networks';
@@ -43,18 +44,18 @@ export function PendingRequests({ status, onUnauthorized }: { status: BrowserSta
   }, [status, onUnauthorized]);
 
   return <section className="pending-requests" aria-labelledby="pending-title">
-    <h2 id="pending-title">待审批请求</h2>
-    {requests === 'loading' && <p>正在读取待审批请求…</p>}
-    {requests === 'error' && <p>暂时无法读取列表。请点击「重新检查」重试。</p>}
-    {Array.isArray(requests) && (requests.length === 0 ? <p>当前没有待审批请求。</p> : <ol>
+    <h2 id="pending-title">{t("待审批请求")}</h2>
+    {requests === 'loading' && <p>{t("正在读取待审批请求…")}</p>}
+    {requests === 'error' && <p>{t("暂时无法读取列表。请点击「重新检查」重试。")}</p>}
+    {Array.isArray(requests) && (requests.length === 0 ? <p>{t("当前没有待审批请求。")}</p> : <ol>
       {requests.map(row => {
-        const kind = row.kind === 'connection' ? '连接' : '交易';
+        const action = row.kind === 'connection' ? t("审阅连接") : t("审阅交易");
         return <li key={row.kind + row.id}>
-          <a href={`/?${row.kind}=${row.id}`}>审阅{kind} · {row.clientName}</a>
+          <a href={`/?${row.kind}=${row.id}`}>{action} · {row.clientName}</a>
           <span>{networkLabel(row.chainId)}</span>
-          <span>请求 ID <code>{row.id}</code></span>
-          <span>创建于 <time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleTimeString()}</time>
-            {' · 到期于 '}<time dateTime={row.expiresAt}>{new Date(row.expiresAt).toLocaleTimeString()}</time></span>
+          <span>{t("请求 ID ")}<code>{row.id}</code></span>
+          <span>{t("创建于 ")}<time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleTimeString(document.documentElement.lang)}</time>
+            {t(" · 到期于 ")}<time dateTime={row.expiresAt}>{new Date(row.expiresAt).toLocaleTimeString(document.documentElement.lang)}</time></span>
         </li>;
       })}
     </ol>)}

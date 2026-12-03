@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useEffect, useState } from 'react';
 import { postReviewCommand } from '../api/transaction-execution';
 import type { PageApproval } from '../api/browser';
@@ -45,15 +46,15 @@ export function WalletReport({ request, grant, approval, onReceipt }: {
         try { sessionStorage.removeItem(storageKey(request)); } catch { /* Service has the result. */ }
         if (active) onReceipt(receipt);
       } catch {
-        if (active) setMessage(approval ? '钱包结果待补交。请保留此标签页，本机服务恢复后可重试。' :
-          '钱包结果待补交。请保留此标签页，检查本机服务与浏览器授权后重试。');
+        if (active) setMessage(approval ? t("钱包结果待补交。请保留此标签页，本机服务恢复后可重试。") :
+          t("钱包结果待补交。请保留此标签页，检查本机服务与浏览器授权后重试。"));
       }
     }
     changes.addEventListener(request, deliver);
     void deliver();
     return () => { active = false; changes.removeEventListener(request, deliver); };
   }, [request, grant, retry, approval, onReceipt]);
-  return message && <section aria-label="钱包结果补交"><p>{message}</p>
-    <button type="button" onClick={() => setRetry(n => n + 1)}>补交钱包结果</button>
+  return message && <section aria-label={t("钱包结果补交")}><p>{message}</p>
+    <button type="button" onClick={() => setRetry(n => n + 1)}>{t("补交钱包结果")}</button>
   </section>;
 }

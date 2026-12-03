@@ -34,6 +34,7 @@ var (
 type ConnectionRequest struct {
 	ID         string
 	ClientName string
+	UILanguage string
 	Intent     string
 	ChainID    string
 	ChainName  string

@@ -24,7 +24,8 @@ func issueTestLink(t *testing.T, f connectionHTTPFixture, target OpenBrowserRequ
 	if err != nil || u.Scheme+"://"+u.Host != Origin || u.Path != "/" || u.RawQuery != target.Kind+"="+target.ID || !strings.HasPrefix(u.Fragment, "approval=") {
 		t.Fatal("invalid approval URL")
 	}
-	return link, strings.TrimPrefix(u.Fragment, "approval=")
+	proof, _, _ := strings.Cut(strings.TrimPrefix(u.Fragment, "approval="), "&")
+	return link, proof
 }
 
 func TestApprovalLinkScope(t *testing.T) {
@@ -121,7 +122,9 @@ func TestApprovalLinkDeadline(t *testing.T) {
 
 func TestOpenScopedApprovalLink(t *testing.T) {
 	f := newConnectionHTTPFixture(t, "")
-	first := f.create(t, connectionHTTPInput(1))
+	input := connectionHTTPInput(1)
+	input.UILanguage = "ZH-hans"
+	first := f.create(t, input)
 	second := f.create(t, connectionHTTPInput(2))
 	target := OpenBrowserRequest{"connection", first.ID}
 	link, proof := issueTestLink(t, f, target)
@@ -137,7 +140,7 @@ func TestOpenScopedApprovalLink(t *testing.T) {
 	f.request(t, "POST", path, jsonBody(t, OpenBrowserRequest{"transaction", first.ID}), headers, 401)
 	f.request(t, "POST", "/api/v1/connections/"+first.ID+"/cancel", "", controlHeaders(), 200)
 	f.request(t, "POST", path, jsonBody(t, target), headers, 410)
-	if len(opened) != 1 || opened[0] != link.URL {
+	if len(opened) != 1 || opened[0] != link.URL || !strings.HasSuffix(link.URL, "&lang=zh") {
 		t.Fatal("expected just the original complete approval link to open")
 	}
 }

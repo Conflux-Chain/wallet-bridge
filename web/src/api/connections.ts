@@ -4,6 +4,7 @@ export interface Connection {
   id: string;
   clientName: string;
   intent: string;
+  uiLanguage?: string;
   chainId: string;
   chainName?: string;
   state: 'pending' | 'succeeded' | 'rejected' | 'expired' | 'canceled';

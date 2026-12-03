@@ -179,7 +179,7 @@ func TestTransactionSendUpgrade(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "data")
 	old := openConnectionSchema(t, dir, 8)
 	_, session := seedMigrationSession(t, old, 0)
-	_, conn, at := executionFixture(t, old, 1)
+	_, conn, at := executionRefFixture(t, old, seedMigrationConnection(t, old, 1), 1)
 	ref := app.TransactionReviewRef{TransactionID: session.ID, ID: conn.ID, BrowserGrantID: conn.BrowserGrantID}
 	prepID := strings.Repeat("c", 32)
 	_, err := old.db.Exec(`INSERT INTO transaction_requests

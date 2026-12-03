@@ -92,7 +92,7 @@ func runSend(args []string, deps Dependencies, stdout, stderr io.Writer) int {
 	if err != nil {
 		return requestCommandError(ctx, stderr, opts.asJSON, "transaction", "", "", err)
 	}
-	if err := c.EnsureApprovalPage(ctx, "transaction"); err != nil {
+	if err := c.EnsureApprovalPage(ctx, "transaction", false); err != nil {
 		return requestCommandError(ctx, stderr, opts.asJSON, "transaction", "", "", err)
 	}
 	opts.input.ID = client.NewRequestID()

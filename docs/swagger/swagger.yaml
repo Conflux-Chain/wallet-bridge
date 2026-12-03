@@ -6,7 +6,7 @@ definitions:
         example: 1
         type: integer
       minor:
-        example: 24
+        example: 25
         type: integer
     type: object
   api.ActiveWalletRequestResponse:
@@ -172,6 +172,8 @@ definitions:
         $ref: '#/definitions/api.TransactionPayload'
       txHash:
         type: string
+      uiLanguage:
+        type: string
       wallet:
         $ref: '#/definitions/api.WalletResponse'
     type: object
@@ -224,6 +226,8 @@ definitions:
       id:
         type: string
       intent:
+        type: string
+      uiLanguage:
         type: string
     required:
     - chainId
@@ -298,6 +302,8 @@ definitions:
         - rejected
         - canceled
         - expired
+        type: string
+      uiLanguage:
         type: string
       walletBusy:
         description: Present on scoped browser reads when another request occupies
@@ -477,6 +483,8 @@ definitions:
         type: string
       transaction:
         type: object
+      uiLanguage:
+        type: string
     required:
     - clientName
     - id
@@ -546,6 +554,8 @@ definitions:
       transaction:
         $ref: '#/definitions/api.TransactionPayload'
       txHash:
+        type: string
+      uiLanguage:
         type: string
     type: object
   api.TransactionReviewCommand:
@@ -681,7 +691,7 @@ info:
     and transaction lifecycle, browser execution coordination, wallet handoff and
     connection consent.
   title: Wallet Bridge Local API
-  version: "1.24"
+  version: "1.25"
 paths:
   /activity:
     get:

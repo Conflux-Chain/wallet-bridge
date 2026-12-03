@@ -22,7 +22,7 @@ func TestWalletExecutionMigration(t *testing.T) {
 		t.Run(string(phase), func(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "data")
 			old := openConnectionSchema(t, dir, 6)
-			_, ref, now := executionFixture(t, old, 1)
+			_, ref, now := executionRefFixture(t, old, seedMigrationConnection(t, old, 1), 1)
 			want := app.ConnectionExecution{ConnectionExecutionRef: ref, Phase: phase, LastSeenAt: now}
 			var call any
 			if phase == app.ExecutionCalling || phase == app.ExecutionInterruptedCalling {

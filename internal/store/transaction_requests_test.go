@@ -48,9 +48,10 @@ func TestTransactionRequestMigrationAndReplay(t *testing.T) {
 		t.Fatal("older program accepted upgraded database", err)
 	}
 	input := transactionInput(session)
+	input.UILanguage = "zh"
 	now := session.LastAccessAt.Add(time.Minute)
 	created, err := s.CreateTransactionRequest(ctx, input, now)
-	if err != nil || !created.CreatedAt.Equal(now) || !created.ExpiresAt.Equal(now.Add(5*time.Minute)) ||
+	if err != nil || created.UILanguage != "zh" || !created.CreatedAt.Equal(now) || !created.ExpiresAt.Equal(now.Add(5*time.Minute)) ||
 		created.Transaction.Value != "0x20000000000001" || created.Transaction.MaxPriorityFeePerGas != "0x0" {
 		t.Fatal("first creation", created, err)
 	}
@@ -69,6 +70,7 @@ func TestTransactionRequestMigrationAndReplay(t *testing.T) {
 		func(i *app.TransactionRequestInput) { i.SessionID = strings.Repeat("b", 32) },
 		func(i *app.TransactionRequestInput) { i.ClientName += "2" },
 		func(i *app.TransactionRequestInput) { i.Intent += "2" },
+		func(i *app.TransactionRequestInput) { i.UILanguage = "" },
 		func(i *app.TransactionRequestInput) { i.Fields["value"] = "1" },
 		func(i *app.TransactionRequestInput) { i.Fields["nonce"] = "0" },
 	} {

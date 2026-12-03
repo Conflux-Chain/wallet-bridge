@@ -1,3 +1,5 @@
+import { setPageLanguage } from '../i18n';
+
 export const bridgeOrigin = 'http://127.0.0.1:18765';
 
 export interface WalletOperation {
@@ -77,9 +79,10 @@ export async function initialize(): Promise<View> {
   if (location.origin === bridgeOrigin && fragment.startsWith('#approval')) {
     const params = new URLSearchParams(location.search);
     const [target, id] = params.entries().next().value ?? [];
-    const match = /^#approval=([0-9]+\.[0-9a-f]{64})$/.exec(fragment);
+    const match = /^#approval=([0-9]+\.[0-9a-f]{64})(?:&lang=(zh))?$/.exec(fragment);
     if (location.pathname !== '/' || params.size !== 1 || (target !== 'connection' && target !== 'transaction') ||
         !id || !/^[0-9a-f]{32}$/.test(id) || !match) return { kind: 'invalid-approval' };
+    setPageLanguage(match[2]);
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     const pageKey = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
     return { kind: 'scoped', target, id, approval: { proof: match[1], pageKey } };

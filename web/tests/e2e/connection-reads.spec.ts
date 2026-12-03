@@ -27,7 +27,7 @@ test('native fetch reviews a connection and commits a test binding', async ({ pa
     expect((await readFromPage(page, path + suffix)).status).toBe(401);
   }
   await authorize(page);
-  await expect(page.getByRole('status')).toHaveText('浏览器已授权');
+  await expect(page.getByRole('status')).toHaveText('Browser authorized');
   expect(await readFromPage(page, path)).toMatchObject({ status: 200, body: { id, state: 'pending' } });
   expect(await readFromPage(page, path + '/execution')).toMatchObject({ status: 404, body: { code: 'execution_not_found' } });
   const claim = await page.evaluate(async ({ path, execution }) => {

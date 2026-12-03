@@ -1,3 +1,4 @@
+import { setPageLanguage, t } from '../i18n';
 import { OpenInBrowser } from '../OpenInBrowser';
 import { ApprovalCompletion } from '../ApprovalCompletion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -11,27 +12,28 @@ import { ConnectWalletButton } from './ConnectWalletButton';
 import { readWithTimeout, walletState } from '../wallet/state';
 import { networkLabel } from '../wallet/networks';
 
-const terminal = { succeeded: '已同意连接', rejected: '已拒绝本次连接', canceled: '调用方已取消连接', expired: '连接请求已到期' };
-const reconnecting = '正在重新连接…';
+import { requestStates } from '../requestStates';
+
+const terminal = { ...requestStates, rejected: '已拒绝本次连接', canceled: '调用方已取消连接', expired: '连接请求已到期' } as const;
 
 function errorMessage(error: unknown) {
   if (error instanceof ConnectionError) {
     const messages: Record<string, string> = {
-      wallet_changed: '钱包状态已改变，请确认当前账户和网络后重试。',
-      execution_conflict: '执行状态已改变，请重新核对请求进度。',
-      connection_conflict: '请求状态已改变，请核对最新结果。',
-      connection_not_found: '找不到这个连接请求，请核对原链接。',
-      unauthenticated: '浏览器授权已失效，请重新授权后打开原链接。',
-      wallet_busy: '钱包正在处理另一项请求，请在该操作结束后重试。',
-      approval_unavailable: '本次连接已结束或已到期。请回到发起方查看结果。',
-      invalid_approval_link: '审批链接无效，请从发起方重新复制完整链接。',
+      wallet_changed: t("钱包状态已改变，请确认当前账户和网络后重试。"),
+      execution_conflict: t("执行状态已改变，请重新核对请求进度。"),
+      connection_conflict: t("请求状态已改变，请核对最新结果。"),
+      connection_not_found: t("找不到这个连接请求，请核对原链接。"),
+      unauthenticated: t("浏览器授权已失效，请重新授权后打开原链接。"),
+      wallet_busy: t("钱包正在处理另一项请求，请在该操作结束后重试。"),
+      approval_unavailable: t("本次连接已结束或已到期。请回到发起方查看结果。"),
+      invalid_approval_link: t("审批链接无效，请从发起方重新复制完整链接。"),
     };
-    return messages[error.code] ?? '服务未能完成本次操作。';
+    return messages[error.code] ?? t("服务未能完成本次操作。");
   }
   const code = (error as { code?: number } | null)?.code;
-  if (code === 4001) return '已在钱包中拒绝。请求仍在原期限内，可重试或拒绝本次连接。';
-  if (code === 4902 || code === 4200 || code === -32601) return '钱包无法自动切换，请在钱包内选择目标网络，再回到此页面。';
-  return '暂时无法确认结果，请检查钱包和本机服务。';
+  if (code === 4001) return t("已在钱包中拒绝。请求仍在原期限内，可重试或拒绝本次连接。");
+  if (code === 4902 || code === 4200 || code === -32601) return t("钱包无法自动切换，请在钱包内选择目标网络，再回到此页面。");
+  return t("暂时无法确认结果，请检查钱包和本机服务。");
 }
 
 interface ConnectionPageProps {
@@ -74,6 +76,7 @@ export function ConnectionPage({ id, approval, operation, statusUnavailable, ref
       });
       if (live.current && stamp === generation.current) {
         setReadError('');
+        setPageLanguage(next.uiLanguage);
         setRequest(next);
         setExecution(current);
         if (next.state !== 'pending') own.current = '';
@@ -81,7 +84,7 @@ export function ConnectionPage({ id, approval, operation, statusUnavailable, ref
     } catch (error) {
       if (live.current && stamp === generation.current) {
         if (!(error instanceof ConnectionError) || (error.status ?? 0) >= 500) {
-          setReadError(reconnecting);
+          setReadError(t("正在重新连接…"));
           return;
         }
         if (approval && ['approval_unavailable', 'invalid_approval_link'].includes(error.code)) {
@@ -144,8 +147,8 @@ export function ConnectionPage({ id, approval, operation, statusUnavailable, ref
   useEffect(() => {
     if (!wallet || request?.state !== 'pending') return;
     const provider = wallet.provider;
-    const retrying = '暂时无法读取钱包状态，正在重新连接…';
-    const disconnected = '钱包已断开。请打开钱包后重试连接。';
+    const retrying = t("暂时无法读取钱包状态，正在重新连接…");
+    const disconnected = t("钱包已断开。请打开钱包后重试连接。");
     let activeReads = 0;
     const update = async (periodic: boolean) => {
       activeReads++;
@@ -244,7 +247,7 @@ export function ConnectionPage({ id, approval, operation, statusUnavailable, ref
     } catch (error) {
       const code = (error as { code?: number } | null)?.code;
       if (code === 4001) {
-        setMessage('已关闭钱包账户选择。');
+        setMessage(t("已关闭钱包账户选择。"));
       } else if (code === 4200 || code === -32601 || code === -32004) {
         setManualAuthorization(true);
       } else {
@@ -276,12 +279,12 @@ export function ConnectionPage({ id, approval, operation, statusUnavailable, ref
     const actual = await readWallet(wallet);
     if (!actual || !actual.accounts.includes(chosen) || actual.chain !== request.chainId ||
         (snapshot.accounts.length === 1 && actual.accounts.length > 1)) {
-      setMessage('账户或网络已改变，请重新核对后同意。');
+      setMessage(t("账户或网络已改变，请重新核对后同意。"));
       return;
     }
     const info = wallet.info;
     const result = await call<Connection>('/execution/complete', { id: executionId,
-      wallet: info ? { kind: 'eip6963', name: info.name, rdns: info.rdns } : { kind: 'legacy', name: '浏览器注入钱包' },
+      wallet: info ? { kind: 'eip6963', name: info.name, rdns: info.rdns } : { kind: 'legacy', name: t("浏览器注入钱包") },
       account: chosen, chainId: actual.chain,
     });
     showDecision(result);
@@ -323,45 +326,43 @@ export function ConnectionPage({ id, approval, operation, statusUnavailable, ref
   const available = !walletBlocked && (!execution || execution.id === own.current && execution.phase === 'ready');
   const interrupted = execution?.phase === 'interrupted_ready' || execution?.phase === 'interrupted_calling';
   const canResume = interrupted || execution?.phase === 'calling' && execution.id === own.current;
-  const recoveryAction = pending ? '已处理原钱包弹窗，继续连接' : '已处理原钱包弹窗，解除等待';
-  if (readError || statusUnavailable) return <main><p role="status">{statusUnavailable ? reconnecting : readError}</p></main>;
-  if (approval && !request && !message) return <main><p role="status">正在读取请求…</p></main>;
+  const recoveryAction = pending ? t("已处理原钱包弹窗，继续连接") : t("已处理原钱包弹窗，解除等待");
+  if (readError || statusUnavailable) return <main><p role="status">{statusUnavailable ? t("正在重新连接…") : readError}</p></main>;
+  if (approval && !request && !message) return <main><p role="status">{t("正在读取请求…")}</p></main>;
   if (approval && pending && wallets.length === 0) {
     return <main><WalletBrowserGuide discovery={discovery} proof={approval.proof} /></main>;
   }
   const walletPicker = <ConnectWalletButton wallets={wallets} selected={wallet} disabled={busy} refresh={discovery.refresh}
     choose={selected => void perform(() => prepareWallet(selected))} />;
   return <main className="connection-page">
-    <section className="connection-card" aria-label="连接请求">
+    <section className="connection-card" aria-label={t("连接请求")}>
       <h1>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round">
           <path d="M20 8V5a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a2 2 0 0 1-2-2V6" />
           <path d="M21 12h-4a2 2 0 0 0 0 4h4" />
-        </svg>
-        连接钱包
-      </h1>
+        </svg>{t("连接钱包")}</h1>
       {!approval && wallets.length === 0 && <OpenInBrowser />}
       {request && <dl className="connection-summary">
-        <div><dt>调用方提供的名称</dt><dd>{request.clientName}</dd></div>
-        <div><dt>目标网络</dt><dd>{networkLabel(request.chainId, request.chainName)}</dd></div>
-        {request.intent && <div><dt>调用方描述</dt><dd>{request.intent}</dd></div>}
-        <div><dt>有效期至</dt><dd>{new Date(request.expiresAt).toLocaleTimeString()}</dd></div>
+        <div><dt>{t("调用方提供的名称")}</dt><dd>{request.clientName}</dd></div>
+        <div><dt>{t("目标网络")}</dt><dd>{networkLabel(request.chainId, request.chainName)}</dd></div>
+        {request.intent && <div><dt>{t("调用方描述")}</dt><dd>{request.intent}</dd></div>}
+        <div><dt>{t("有效期至")}</dt><dd>{new Date(request.expiresAt).toLocaleTimeString(document.documentElement.lang)}</dd></div>
       </dl>}
       {pending && blocker && <WalletOperationNotice operation={blocker} />}
-      {pending && request.walletBusy && <p>钱包正在处理其他请求，结束后可继续连接。</p>}
+      {pending && request.walletBusy && <p>{t("钱包正在处理其他请求，结束后可继续连接。")}</p>}
       <div className="connection-controls" aria-busy={busy}>
-        {!!request && !pending && <h2>{request.state === 'pending' ? '连接请求已到期' : terminal[request.state]}</h2>}
+        {!!request && !pending && <h2>{request.state === 'pending' ? t("连接请求已到期") : t(terminal[request.state])}</h2>}
         {(request?.state === 'succeeded' || request?.state === 'rejected') && !busy && !canResume && <ApprovalCompletion />}
-        <p role="status">{message || (busy ? '正在处理…' : !request ? '正在读取请求…' : '')}</p>
+        <p role="status">{message || (busy ? t("正在处理…") : !request ? t("正在读取请求…") : '')}</p>
         {pending && available && <>
           {wallet && walletPicker}
           {wallet && snapshot && snapshot.accounts.length > 0 && <>
             {snapshot.chain !== request.chainId && <div className="connection-network">
-              <p>钱包当前网络 {networkLabel(snapshot.chain)}</p>
-              <button disabled={busy} onClick={() => void perform(() => invoke(wallet, { method: 'wallet_switchEthereumChain', params: [{ chainId: request.chainId }] }))}>切换到 {networkLabel(request.chainId, request.chainName)}</button>
+              <p>{t("钱包当前网络 ")}{networkLabel(snapshot.chain)}</p>
+              <button disabled={busy} onClick={() => void perform(() => invoke(wallet, { method: 'wallet_switchEthereumChain', params: [{ chainId: request.chainId }] }))}>{t("切换到 ")}{networkLabel(request.chainId, request.chainName)}</button>
             </div>}
             <fieldset className="connection-accounts" disabled={busy}>
-              <legend>本次连接账户</legend>
+              <legend>{t("本次连接账户")}</legend>
               <div className={snapshot.accounts.length === 1 ? 'single-account' : 'account-list'}>
                 {snapshot.accounts.length === 1 ? <code>{account}</code> : snapshot.accounts.map(address =>
                   <label className="account-option" key={address}>
@@ -370,30 +371,30 @@ export function ConnectionPage({ id, approval, operation, statusUnavailable, ref
                     <code>{address}</code>
                   </label>
                 )}
-                <button className="account-permissions" onClick={() => void perform(() => chooseOtherAccount(wallet))}>在钱包中选择其他账户</button>
+                <button className="account-permissions" onClick={() => void perform(() => chooseOtherAccount(wallet))}>{t("在钱包中选择其他账户")}</button>
               </div>
             </fieldset>
-            {manualAuthorization && <p role="note">请打开钱包扩展，在本站的连接设置中授权或切换账户。此页会自动更新。</p>}
+            {manualAuthorization && <p role="note">{t("请打开钱包扩展，在本站的连接设置中授权或切换账户。此页会自动更新。")}</p>}
           </>}
           <footer className="connection-actions">
             <button className="secondary" disabled={busy} onClick={() => void perform(async () => {
               const executionId = await claim();
               const result = await call<Connection>('/execution/reject', { id: executionId });
               showDecision(result);
-            })}>拒绝本次连接</button>
+            })}>{t("拒绝本次连接")}</button>
             {!wallet && walletPicker}
             {wallet && !busy && !snapshot?.accounts.length &&
-              <button onClick={() => void perform(() => prepareWallet(wallet))}>重试连接</button>}
+              <button onClick={() => void perform(() => prepareWallet(wallet))}>{t("重试连接")}</button>}
             {wallet && !!snapshot?.accounts.length &&
-              <button disabled={busy || !account || snapshot.chain !== request.chainId} onClick={() => void perform(complete)}>同意连接</button>}
+              <button disabled={busy || !account || snapshot.chain !== request.chainId} onClick={() => void perform(complete)}>{t("同意连接")}</button>}
           </footer>
         </>}
         {request && canResume && !walletBlocked && !busy && <button onClick={() => void perform(resume)}>
-          {execution?.phase === 'interrupted_ready' ? '继续连接' : recoveryAction}
+          {execution?.phase === 'interrupted_ready' ? t("继续连接") : recoveryAction}
         </button>}
-        {pending && !available && !walletBlocked && <p>{execution?.phase.includes('calling') ? '正在等待钱包操作结束。' : '此请求已有连接操作，请在原页面核对进度。'}</p>}
+        {pending && !available && !walletBlocked && <p>{execution?.phase.includes('calling') ? t("正在等待钱包操作结束。") : t("此请求已有连接操作，请在原页面核对进度。")}</p>}
       </div>
     </section>
-    {!approval && <a href="/">浏览器授权管理</a>}
+    {!approval && <a href="/">{t("浏览器授权管理")}</a>}
   </main>;
 }

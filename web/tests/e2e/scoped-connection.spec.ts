@@ -12,11 +12,11 @@ test('a fresh wallet browser receives the same connection and confirms only once
   const paths: string[] = [];
   page.on('request', request => paths.push(new URL(request.url()).pathname));
   await page.goto(url);
-  await expect(page.getByRole('heading', { name: '请在装有钱包的浏览器中继续' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Continue in a browser with your wallet' })).toBeVisible();
   await expect(page.getByText('Scoped CLI', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('button')).toHaveCount(2);
   expect(page.url() === url).toBe(true);
-  await expect(page.getByRole('link', { name: '浏览器授权管理' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Manage browser access' })).toHaveCount(0);
 
   const destination = await browser.newContext();
   try {
@@ -46,20 +46,20 @@ test('a fresh wallet browser receives the same connection and confirms only once
       await wallet.goto(origin + '/?connection=' + id + '#approval=' + proof);
       await route.fulfill({ status: 204 });
     });
-    await page.getByRole('button', { name: '在系统默认浏览器继续' }).click();
+    await page.getByRole('button', { name: 'Continue in system default browser' }).click();
     await expect(wallet.getByText('Scoped CLI', { exact: true })).toBeVisible();
-    await expect(wallet.getByRole('button', { name: '在系统默认浏览器继续' })).toHaveCount(0);
-    await wallet.getByRole('button', { name: '连接钱包' }).click();
-    await wallet.getByRole('button', { name: /浏览器注入钱包/ }).click();
-    await wallet.getByRole('button', { name: '切换到 Conflux eSpace Testnet（71）' }).click();
+    await expect(wallet.getByRole('button', { name: 'Continue in system default browser' })).toHaveCount(0);
+    await wallet.getByRole('button', { name: 'Connect wallet' }).click();
+    await wallet.getByRole('button', { name: /Injected wallet/ }).click();
+    await wallet.getByRole('button', { name: 'Switch to Conflux eSpace Testnet (71)' }).click();
     await expect(wallet.getByText(account, { exact: true })).toBeVisible();
     await expect(wallet.getByRole('radio')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: '复制完整链接' })).toBeVisible();
-    await wallet.getByRole('button', { name: '同意连接' }).click();
-    await expect(wallet.getByRole('heading', { name: '已同意连接' })).toBeVisible();
-    await expect(wallet.getByText('可以关闭此页。', { exact: true })).toBeVisible();
-    await expect(page.getByRole('status')).toContainText('本次连接已结束或已到期');
-    await expect(wallet.getByRole('heading', { name: '已同意连接' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Copy full link' })).toBeVisible();
+    await wallet.getByRole('button', { name: 'Approve connection' }).click();
+    await expect(wallet.getByRole('heading', { name: 'Connection approved' })).toBeVisible();
+    await expect(wallet.getByText('You can close this page.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('status')).toContainText('This connection has ended or expired');
+    await expect(wallet.getByRole('heading', { name: 'Connection approved' })).toBeVisible();
     const result = await connectionClient('connections/' + id);
     expect(result.state).toBe('succeeded');
     expect(await connectionClient('sessions/' + result.sessionId)).toMatchObject({ account, chainId: '0x47', connectionId: id });
@@ -81,19 +81,19 @@ test('copy preserves the full approval link and late legacy injection reveals it
     } });
   });
   await page.goto(url);
-  await page.getByRole('button', { name: '复制完整链接' }).click();
-  await expect(page.getByRole('status')).toHaveText('已复制完整链接。');
+  await page.getByRole('button', { name: 'Copy full link' }).click();
+  await expect(page.getByRole('status')).toHaveText('Full link copied.');
   expect(await page.evaluate(() => document.documentElement.dataset.copiedExactUrl)).toBe('true');
   await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error('Clipboard denied'); }; });
-  await page.getByRole('button', { name: '复制完整链接' }).click();
-  expect(await page.getByRole('textbox', { name: '请手动复制以下完整链接' }).inputValue() === url).toBe(true);
+  await page.getByRole('button', { name: 'Copy full link' }).click();
+  expect(await page.getByRole('textbox', { name: 'Copy the full link below' }).inputValue() === url).toBe(true);
   await page.evaluate(() => {
     Object.defineProperty(window, 'ethereum', { value: { request() {}, on() {}, removeListener() {} } });
   });
-  await page.getByRole('button', { name: '连接钱包' }).click();
-  await expect(page.getByRole('button', { name: /浏览器注入钱包/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: '在系统默认浏览器继续' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '复制完整链接' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Connect wallet' }).click();
+  await expect(page.getByRole('button', { name: /Injected wallet/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continue in system default browser' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Copy full link' })).toHaveCount(0);
   expect(page.url() === url).toBe(true);
   expect(await connectionClient('connections/' + id)).toEqual(before);
 });
@@ -111,19 +111,19 @@ test('refresh keeps the original link and rejection closes it for later visits',
     } });
   });
   await page.goto(url);
-  await page.getByRole('button', { name: '连接钱包' }).click();
-  await page.getByRole('button', { name: /浏览器注入钱包/ }).click();
-  await expect(page.getByRole('button', { name: '同意连接' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Connect wallet' }).click();
+  await page.getByRole('button', { name: /Injected wallet/ }).click();
+  await expect(page.getByRole('button', { name: 'Approve connection' })).toBeEnabled();
   await page.reload();
-  await page.getByRole('button', { name: '继续连接', exact: true }).click();
-  await expect(page.getByRole('button', { name: '连接钱包' })).toBeEnabled();
-  await page.getByRole('button', { name: '拒绝本次连接' }).click();
-  await expect(page.getByRole('heading', { name: '已拒绝本次连接' })).toBeVisible();
-  await expect(page.getByText('可以关闭此页。', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Continue connection', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Connect wallet' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Reject connection' }).click();
+  await expect(page.getByRole('heading', { name: 'Connection rejected' })).toBeVisible();
+  await expect(page.getByText('You can close this page.', { exact: true })).toBeVisible();
   expect((await connectionClient('connections/' + id)).state).toBe('rejected');
   await page.reload();
-  await expect(page.getByRole('status')).toContainText('请回到发起方查看结果');
-  await expect(page.getByRole('button', { name: '拒绝本次连接' })).toHaveCount(0);
+  await expect(page.getByRole('status')).toContainText('Check the result with the caller');
+  await expect(page.getByRole('button', { name: 'Reject connection' })).toHaveCount(0);
 });
 
 test('completed connections offer a user-initiated close with a manual fallback', async ({ page, context }) => {
@@ -136,14 +136,14 @@ test('completed connections offer a user-initiated close with a manual fallback'
     const opened = page.waitForEvent('popup');
     await page.evaluate(link => { window.open(link); }, url);
     const popup = await opened;
-    await popup.getByRole('button', { name: '拒绝本次连接' }).click();
-    const close = popup.getByRole('button', { name: '关闭此页' });
+    await popup.getByRole('button', { name: 'Reject connection' }).click();
+    const close = popup.getByRole('button', { name: 'Close this page' });
     if (blocked) {
       await popup.evaluate(() => { window.close = () => {}; });
       await close.click();
       await expect(close).toHaveCount(0);
-      await expect(popup.getByText('请点击浏览器标签页上的 × 关闭此页。')).toBeVisible();
-      await expect(popup.getByRole('heading', { name: '已拒绝本次连接' })).toBeVisible();
+      await expect(popup.getByText('Close this tab using the × on the browser tab.')).toBeVisible();
+      await expect(popup.getByRole('heading', { name: 'Connection rejected' })).toBeVisible();
       await popup.close();
     } else {
       // Chromium can close the target before Playwright acknowledges the click.
@@ -157,23 +157,23 @@ test('completed connections offer a user-initiated close with a manual fallback'
   }
   const { url } = await pendingLink();
   await page.goto(url);
-  await page.getByRole('button', { name: '拒绝本次连接' }).click();
-  await expect(page.getByText('可以关闭此页。')).toBeVisible();
-  await expect(page.getByRole('button', { name: '关闭此页' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Reject connection' }).click();
+  await expect(page.getByText('You can close this page.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Close this page' })).toHaveCount(0);
 });
 
 test('malformed and mismatched links stay out of management even with an existing grant', async ({ page }) => {
   const a = await pendingLink();
   const b = await pendingLink();
   await page.goto(await cli(['ui', '--print-url']));
-  await expect(page.getByRole('status')).toHaveText('浏览器已授权');
+  await expect(page.getByRole('status')).toHaveText('Browser authorized');
   const mismatched = new URL(a.url);
   mismatched.searchParams.set('connection', b.id);
   await page.goto(mismatched.href);
-  await expect(page.getByRole('status')).toContainText('审批链接无效');
+  await expect(page.getByRole('status')).toContainText('Invalid approval link');
   mismatched.searchParams.append('connection', a.id);
   await page.goto(mismatched.href);
-  await expect(page.getByRole('heading', { name: '审批链接无效' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Invalid approval link' })).toBeVisible();
   await expect(page.getByText('wallet-bridge ui', { exact: true })).toHaveCount(0);
   expect((await connectionClient('connections/' + b.id)).state).toBe('pending');
 });

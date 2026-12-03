@@ -12,7 +12,7 @@ export async function createSession(page: Page, chainId: string,
   const connection = newID();
   await connectionClient('connections', { id: connection, clientName: 'Review fixture', chainId });
   await authorize(page);
-  await expect(page.getByRole('status')).toHaveText('浏览器已授权');
+  await expect(page.getByRole('status')).toHaveText('Browser authorized');
   // Establish an isolated synthetic binding through the production browser API.
   const path = origin + '/api/v1/browser/connections/' + connection + '/execution/';
   const id = newID();

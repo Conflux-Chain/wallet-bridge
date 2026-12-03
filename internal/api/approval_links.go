@@ -33,15 +33,16 @@ func (h *handler) issueApprovalLink(w http.ResponseWriter, r *http.Request) {
 	if !decodeBody(w, r, &target, false) || !target.validate(w) {
 		return
 	}
-	expires, ok := h.pendingApprovalDeadline(w, r, target)
+	expires, language, ok := h.pendingApprovalDeadline(w, r, target)
 	if ok {
 		writeJSON(w, http.StatusOK, ApprovalLinkResponse{
-			URL: target.pageURL() + "#approval=" + h.approvalToken(target, expires), ExpiresAt: timestamp(expires),
+			URL: target.approvalPageURL(h.approvalToken(target, expires), language), ExpiresAt: timestamp(expires),
 		})
 	}
 }
 
-func (h *handler) pendingApprovalDeadline(w http.ResponseWriter, r *http.Request, target OpenBrowserRequest) (time.Time, bool) {
+func (h *handler) pendingApprovalDeadline(w http.ResponseWriter, r *http.Request, target OpenBrowserRequest) (time.Time, string, bool) {
+	var language string
 	var pending bool
 	var expires time.Time
 	switch target.Kind {
@@ -49,18 +50,20 @@ func (h *handler) pendingApprovalDeadline(w http.ResponseWriter, r *http.Request
 		req, err := h.config.Connections.Get(r.Context(), target.ID)
 		if err != nil {
 			connectionFailure(w, err)
-			return time.Time{}, false
+			return time.Time{}, "", false
 		}
+		language = req.UILanguage
 		pending, expires = req.State == app.ConnectionPending, req.ExpiresAt
 	case "transaction":
 		req, err := h.config.Transactions.GetTransactionRequest(r.Context(), target.ID, time.Now())
 		if err != nil {
 			transactionFailure(w, err)
-			return time.Time{}, false
+			return time.Time{}, "", false
 		}
+		language = req.UILanguage
 		pending, expires = req.State == app.TransactionPending, req.ExpiresAt
 	}
-	return expires, approvalAvailable(w, pending, expires)
+	return expires, language, approvalAvailable(w, pending, expires)
 }
 
 func (h *handler) approvalToken(target OpenBrowserRequest, expires time.Time) string {

@@ -16,7 +16,7 @@ test('MCP reconnects by the original ID and reads the browser consent result', a
   test.setTimeout(90_000);
   const options = mcpOptions();
   const requestId = newID();
-  const input = { requestId, chainId: '71', intent: '验证连接' };
+  const input = { requestId, chainId: '71', uiLanguage: 'zh-CN', intent: '验证连接' };
   await cli(['service', 'stop', '--json']);
   let firstURL: string;
   await withMCP(options, async (_init, request) => {
@@ -24,7 +24,7 @@ test('MCP reconnects by the original ID and reads the browser consent result', a
   });
   await cli(['service', 'stop', '--json']);
   const original = JSON.parse(await cli(['connection', 'get', requestId, '--json']));
-  expect(original).toMatchObject({ state: 'pending', clientName: options.clientInfo.title });
+  expect(original).toMatchObject({ state: 'pending', clientName: options.clientInfo.title, uiLanguage: 'zh' });
   const fallback = { name: options.clientInfo.title, version: '1' };
   await withMCP({ ...options, clientInfo: fallback }, async (_init, request) => {
     const call = (name: string, args: object) => request('tools/call', { name, arguments: args });
@@ -44,9 +44,11 @@ test('MCP reconnects by the original ID and reads the browser consent result', a
     expect(changed.isError).toBe(true);
     expect(changed.content[0].text).toContain('connection_conflict');
     expect(await page.context().cookies()).toEqual([]);
+    expect(new URL(url).hash.endsWith('&lang=zh')).toBe(true);
     await install(page);
     await page.goto(url);
     await expect(page.getByText(options.clientInfo.title, {exact: true})).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
     await page.getByRole('button', {name: '连接钱包'}).click();
     await page.getByRole('button', {name: /test\.wallet/}).click();
     await page.getByRole('radio', { name: account }).check();

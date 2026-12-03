@@ -19,7 +19,7 @@ test('two clients recover across restart, release the wallet, and receive only t
   const bOriginal = await connectionClient('transactions/' + b.id);
   await install(page);
   await page.goto(a.url);
-  await page.getByRole('button', { name: '前往钱包确认' }).click();
+  await page.getByRole('button', { name: 'Confirm in wallet' }).click();
   await expect.poll(() => page.evaluate(() => window.reviewWallet.sends.length)).toBe(1);
 
   await cli(['service', 'stop', '--json']);
@@ -33,45 +33,45 @@ test('two clients recover across restart, release the wallet, and receive only t
   await install(waiting);
   // Management access lets this tab find the other request occupying the wallet.
   await waiting.goto('/?transaction=' + b.id);
-  const notice = waiting.getByRole('region', { name: '钱包占用情况' });
+  const notice = waiting.getByRole('region', { name: 'Wallet availability' });
   const occupying = notice.getByRole('link');
   await expect(occupying).toHaveAttribute('href', '/?transaction=' + a.id);
   const popup = waiting.waitForEvent('popup');
   await occupying.click();
   const recovery = await popup;
-  await recovery.getByRole('button', { name: '已处理钱包弹窗，解除占用' }).click();
-  await expect(recovery.getByRole('button', { name: '已处理钱包弹窗，解除占用' })).toHaveCount(0);
+  await recovery.getByRole('button', { name: 'I handled the wallet prompt – release the wallet' }).click();
+  await expect(recovery.getByRole('button', { name: 'I handled the wallet prompt – release the wallet' })).toHaveCount(0);
 
   // B holds a new wallet operation when A's delayed response arrives.
   await waiting.reload();
-  await expect(waiting.getByRole('button', { name: '前往钱包确认' })).toBeEnabled();
+  await expect(waiting.getByRole('button', { name: 'Confirm in wallet' })).toBeEnabled();
   await waiting.evaluate(() => {
     window.reviewWallet.chain = '0x1';
     window.reviewWallet.event('chainChanged');
   });
-  await waiting.getByRole('button', { name: /切换到 Conflux eSpace Testnet/ }).click();
-  await expect(waiting.getByRole('button', { name: '前往钱包确认' })).toBeEnabled();
+  await waiting.getByRole('button', { name: /Switch to Conflux eSpace Testnet/ }).click();
+  await expect(waiting.getByRole('button', { name: 'Confirm in wallet' })).toBeEnabled();
   const active = async () => (await (await waiting.request.get('/api/v1/status')).json()).activeWalletRequest;
   expect(await active()).toMatchObject({ kind: 'transaction', id: b.id, phase: 'ready' });
 
   const hash = '0x' + '81'.repeat(32);
   await page.evaluate(hash => window.reviewWallet.finishSend({ hash }), hash);
   // A may have observed the service outage while its wallet promise was pending.
-  const recheck = page.getByRole('button', { name: '重新检查', exact: true });
+  const recheck = page.getByRole('button', { name: 'Check again', exact: true });
   if (await recheck.isVisible()) await recheck.click();
   await expect.poll(async () => (await connectionClient('transactions/' + a.id)).txHash).toBe(hash);
   expect(await active()).toMatchObject({ kind: 'transaction', id: b.id, phase: 'ready' });
   expect(await connectionClient('transactions/' + b.id)).toEqual(bOriginal);
   expect(await page.evaluate(() => window.reviewWallet.sends.length)).toBe(1);
   expect(await waiting.evaluate(() => window.reviewWallet.sends.length)).toBe(0);
-  await waiting.getByRole('button', { name: '拒绝这笔交易' }).click();
-  await expect(waiting.getByText('用户已拒绝', { exact: true })).toBeVisible();
+  await waiting.getByRole('button', { name: 'Reject transaction' }).click();
+  await expect(waiting.getByText('Rejected by user', { exact: true })).toBeVisible();
 
   await cli(['session', 'close', sessionA, '--json']);
   await recovery.goto('/?view=activity');
   const originalRow = recovery.getByRole('listitem').filter({ hasText: a.id });
   await expect(originalRow).toContainText(hash);
-  await originalRow.getByRole('button', { name: '从活动列表移除' }).click();
+  await originalRow.getByRole('button', { name: 'Remove from activity' }).click();
   await expect(originalRow).toHaveCount(0);
   expect(JSON.parse(await cli(['transaction', 'get', a.id, '--json']))).toMatchObject({ state: 'sent', sessionId: sessionA, txHash: hash });
   expect(JSON.parse(await cli(['transaction', 'get', b.id, '--json']))).toMatchObject({ state: 'rejected', sessionId: sessionB });

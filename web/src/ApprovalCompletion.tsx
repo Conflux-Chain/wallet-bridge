@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { useState } from 'react';
 
 export function ApprovalCompletion() {
@@ -14,7 +15,7 @@ export function ApprovalCompletion() {
   }
 
   return <div className="approval-completion">
-    <span aria-live="polite">{manual ? '请点击浏览器标签页上的 × 关闭此页。' : '可以关闭此页。'}</span>
-    {mayClose && !manual && <button type="button" className="secondary" onClick={closePage}>关闭此页</button>}
+    <span aria-live="polite">{manual ? t("请点击浏览器标签页上的 × 关闭此页。") : t("可以关闭此页。")}</span>
+    {mayClose && !manual && <button type="button" className="secondary" onClick={closePage}>{t("关闭此页")}</button>}
   </div>;
 }

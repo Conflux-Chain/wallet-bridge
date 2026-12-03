@@ -9,10 +9,10 @@ test('CLI connects the selected wallet, sends from its Session and reads the has
   const connection = await waitingCLI(['connect', '--chain-id', '71', '--no-open', '--json']);
   await page.goto(connection.receipt.url);
   expect(new URL(connection.receipt.url).hash.startsWith('#approval=')).toBe(true);
-  await page.getByRole('button', { name: '连接钱包' }).click();
+  await page.getByRole('button', { name: 'Connect wallet' }).click();
   await page.getByRole('button', { name: /test\.wallet/ }).click();
   await page.getByRole('radio', { name: account }).check();
-  await page.getByRole('button', { name: '同意连接' }).click();
+  await page.getByRole('button', { name: 'Approve connection' }).click();
   const connected = await connection.done;
   expect(connected.code).toBe(0);
   const { session } = JSON.parse(connected.stdout);
@@ -23,7 +23,7 @@ test('CLI connects the selected wallet, sends from its Session and reads the has
   await page.goto(send.receipt.url);
   expect(new URL(send.receipt.url).hash.startsWith('#approval=')).toBe(true);
   await expect(page.getByText('测试账户零金额自转', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '前往钱包确认' }).click();
+  await page.getByRole('button', { name: 'Confirm in wallet' }).click();
   const transaction = { from: account, to: account, chainId: '0x47', value: '0x0', data: '0x' };
   await expect.poll(() => page.evaluate(() => window.reviewWallet.sends)).toEqual([[transaction]]);
   expect(await page.evaluate(() => window.reviewWallet.calls.filter(call => call.endsWith('/eth_sendTransaction'))))

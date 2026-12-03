@@ -62,6 +62,8 @@ func TestApprovalLinkValidatesReturnedURL(t *testing.T) {
 		{"shifted deadline", strings.Replace(valid, "#approval=", "#approval=1", 1), stamp},
 		{"wrong expiry", valid, end.Add(time.Second).Format(time.RFC3339Nano)},
 		{"invalid proof", valid + "x", stamp},
+		{"unknown fragment field", valid + "&foo=zh", stamp},
+		{"duplicate language", valid + "&lang=zh&lang=zh", stamp},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c, _ := browserClientFixture(t, func(w http.ResponseWriter, r *http.Request) bool {

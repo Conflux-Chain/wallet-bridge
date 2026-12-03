@@ -1,10 +1,23 @@
 package api
 
-import "github.com/Conflux-Chain/wallet-bridge/internal/app"
+import (
+	"strings"
+
+	"github.com/Conflux-Chain/wallet-bridge/internal/app"
+)
+
+// The zero value represents the default English UI for legacy requests and clients.
+func pageLanguage(language string) string {
+	if strings.EqualFold(strings.SplitN(language, "-", 2)[0], "zh") {
+		return "zh"
+	}
+	return ""
+}
 
 type ConnectionCreateRequest struct {
 	ID         string `json:"id" validate:"required" minlength:"32" maxlength:"32"`
 	ClientName string `json:"clientName" validate:"required" example:"Example CLI"`
+	UILanguage string `json:"uiLanguage,omitempty"`
 	Intent     string `json:"intent,omitempty"`
 	ChainID    string `json:"chainId" validate:"required" example:"71"`
 	ChainName  string `json:"chainName,omitempty"`
@@ -13,6 +26,7 @@ type ConnectionCreateRequest struct {
 type ConnectionResponse struct {
 	ID         string `json:"id"`
 	ClientName string `json:"clientName"`
+	UILanguage string `json:"uiLanguage,omitempty"`
 	Intent     string `json:"intent"`
 	ChainID    string `json:"chainId" example:"0x47"`
 	ChainName  string `json:"chainName,omitempty"`
@@ -73,7 +87,7 @@ func executionResponse(execution app.ConnectionExecution) ConnectionExecutionRes
 
 func connectionResponse(request app.ConnectionRequest) ConnectionResponse {
 	result := ConnectionResponse{
-		ID: request.ID, ClientName: request.ClientName, Intent: request.Intent, ChainID: request.ChainID, ChainName: request.ChainName,
+		ID: request.ID, ClientName: request.ClientName, Intent: request.Intent, UILanguage: request.UILanguage, ChainID: request.ChainID, ChainName: request.ChainName,
 		State: string(request.State), CreatedAt: timestamp(request.CreatedAt), ExpiresAt: timestamp(request.ExpiresAt), SessionID: request.SessionID,
 	}
 	if request.FinishedAt != nil {
