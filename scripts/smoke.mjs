@@ -88,7 +88,7 @@ try {
   await withMCP({ binary: installed, env, clientInfo: { name: 'smoke', version: '1' } }, async (init, request) => {
     assert.equal(init.serverInfo.name, 'wallet-bridge');
     assert.match(init.instructions, /one short sentence in the user's language/);
-    assert.match(init.instructions, /wallet extension.*#approval fragment.*在系统默认浏览器继续.*full URL to copy/);
+    assert.match(init.instructions, /wallet extension.*copyLink=true.*#approval fragment.*code block.*在系统默认浏览器继续/);
     assert.equal(init.serverInfo.version, info.version);
     assert.ok(init.capabilities.tools);
     const { tools } = await request('tools/list', {});

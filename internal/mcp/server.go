@@ -10,17 +10,21 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-func approvalPrompt(action, url string) string {
-	return fmt.Sprintf("[%s](%s) in the browser with your wallet extension.", action, url)
+func approvalPrompt(action, url string, copyLink bool) string {
+	if copyLink {
+		return "```text\n" + url + "\n```"
+	}
+	return fmt.Sprintf("[%s](%s) in the browser with your wallet extension (ask for the full link to copy).", action, url)
 }
 
 func Run(ctx context.Context, info buildinfo.Info, dataDir string) error {
 	server := sdk.NewServer(&sdk.Implementation{Name: "wallet-bridge", Version: info.Version}, &sdk.ServerOptions{
 		Instructions: "Present a pending approval link in one short sentence in the user's language. " +
 			"Use the action as the link label (Connect wallet or Review transaction) and tell the user to open it in the browser with their wallet extension. " +
-			"Use the exact returned URL, including its #approval fragment. Let the user open it. Their chat client controls where links open. " +
-			"If it opens in an in-app browser, point to 在系统默认浏览器继续 to continue the same request. " +
-			"If they need another browser profile or the client cannot render links, provide the full URL to copy. To resume, look up the original request ID.",
+			"Mention briefly that they can ask for the full link to copy. Let the user open it. Their chat client controls where links open. " +
+			"If they ask to copy the URL, report an in-app browser, need another browser profile or cannot use a clickable link, " +
+			"call get_connection or get_transaction with the original request ID and copyLink=true. Show the returned URL including its #approval fragment on its own line in a code block. " +
+			"If the request has ended, report its state. In an in-app browser the page also offers 在系统默认浏览器继续.",
 		Capabilities: &sdk.ServerCapabilities{Tools: &sdk.ToolCapabilities{}},
 	})
 	tools := walletTools{dataDir: dataDir, uiEmbedded: info.UIEmbedded}

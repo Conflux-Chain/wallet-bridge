@@ -42,16 +42,16 @@ func (t walletTools) createTransaction(ctx context.Context, req *sdk.CallToolReq
 	r, err := c.CreateTransaction(ctx, api.TransactionCreateRequest{
 		ID: in.RequestID, SessionID: in.SessionID, ClientName: name, Intent: in.Intent, Transaction: in.Transaction,
 	})
-	return transactionReceipt(ctx, c, r, err)
+	return transactionReceipt(ctx, c, r, err, false)
 }
 
-func (t walletTools) getTransaction(ctx context.Context, _ *sdk.CallToolRequest, in requestLookup) (*sdk.CallToolResult, transactionResult, error) {
+func (t walletTools) getTransaction(ctx context.Context, _ *sdk.CallToolRequest, in approvalLookup) (*sdk.CallToolResult, transactionResult, error) {
 	c, err := t.readyClient(ctx)
 	if err != nil {
 		return nil, transactionResult{}, err
 	}
 	r, err := c.GetTransaction(ctx, in.RequestID)
-	return transactionReceipt(ctx, c, r, err)
+	return transactionReceipt(ctx, c, r, err, in.CopyLink)
 }
 
 func (t walletTools) cancelTransaction(ctx context.Context, _ *sdk.CallToolRequest, in requestLookup) (*sdk.CallToolResult, transactionResult, error) {
@@ -60,10 +60,10 @@ func (t walletTools) cancelTransaction(ctx context.Context, _ *sdk.CallToolReque
 		return nil, transactionResult{}, err
 	}
 	r, err := c.CancelTransaction(ctx, in.RequestID)
-	return transactionReceipt(ctx, c, r, err)
+	return transactionReceipt(ctx, c, r, err, false)
 }
 
-func transactionReceipt(ctx context.Context, c *client.Client, r api.TransactionResponse, err error) (*sdk.CallToolResult, transactionResult, error) {
+func transactionReceipt(ctx context.Context, c *client.Client, r api.TransactionResponse, err error, copyLink bool) (*sdk.CallToolResult, transactionResult, error) {
 	var approvalURL string
 	if err == nil && r.State == "pending" {
 		approvalURL, err = c.ApprovalLink(ctx, "transaction", r.ID, r.ExpiresAt)
@@ -80,7 +80,7 @@ func transactionReceipt(ctx context.Context, c *client.Client, r api.Transaction
 	}
 	text := fmt.Sprintf("Transaction %s (%s), chain %s.", r.ID, r.State, r.Transaction.ChainID)
 	if approvalURL != "" {
-		text = approvalPrompt("Review transaction", approvalURL)
+		text = approvalPrompt("Review transaction", approvalURL, copyLink)
 	}
 	switch r.State {
 	case "awaiting_wallet":

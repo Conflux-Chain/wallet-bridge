@@ -35,7 +35,11 @@ test('MCP reconnects by the original ID and reads the browser consent result', a
     expect(url.startsWith(locator + '#approval=')).toBe(true);
     expect(replay.structuredContent).toEqual({ ...original, kind: 'connection', url });
     expect((await call('get_connection', {requestId})).structuredContent).toEqual(replay.structuredContent);
-    expect(replay.content[0].text).toBe(`[Connect wallet](${url}) in the browser with your wallet extension.`);
+    expect(replay.content[0].text).toContain(`[Connect wallet](${url})`);
+    expect(replay.content[0].text).toContain('ask for the full link to copy');
+    const copy = await call('get_connection', {requestId, copyLink: true});
+    expect(copy.content[0].text.split('\n')).toEqual(['```text', url, '```']);
+    expect(copy.structuredContent).toEqual(replay.structuredContent);
     const changed = await call('create_connection', { ...input, chainId: '1' });
     expect(changed.isError).toBe(true);
     expect(changed.content[0].text).toContain('connection_conflict');
@@ -48,8 +52,9 @@ test('MCP reconnects by the original ID and reads the browser consent result', a
     await page.getByRole('radio', { name: account }).check();
     await page.getByRole('button', {name: '同意连接'}).click();
     await expect(page.getByRole('heading', {name: '已同意连接'})).toBeVisible();
-    const outcome = await call('get_connection', {requestId});
+    const outcome = await call('get_connection', {requestId, copyLink: true});
     expect(outcome.content[0].text).not.toContain('](');
+    expect(outcome.content[0].text).not.toContain(origin);
     const approved = outcome.structuredContent;
     expect(approved).toMatchObject({ state: 'succeeded', id: requestId, chainId: '0x47', url: locator, sessionId: expect.any(String) });
     const session = { sessionId: approved.sessionId };

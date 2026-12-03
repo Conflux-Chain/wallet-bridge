@@ -15,6 +15,11 @@ type requestLookup struct {
 	RequestID string `json:"requestId" jsonschema:"Original request ID as 32 lowercase hexadecimal characters."`
 }
 
+type approvalLookup struct {
+	requestLookup
+	CopyLink bool `json:"copyLink,omitempty" jsonschema:"Return a pending request's full approval URL as a copyable code block when the user needs to paste it."`
+}
+
 type createConnectionInput struct {
 	requestLookup
 	ChainID   string `json:"chainId" jsonschema:"Target EVM chain ID as a decimal or 0x hexadecimal string."`
@@ -51,7 +56,7 @@ func (t walletTools) create(ctx context.Context, req *sdk.CallToolRequest, in cr
 	r, err := c.CreateConnection(ctx, api.ConnectionCreateRequest{
 		ID: in.RequestID, ClientName: name, ChainID: in.ChainID, Intent: in.Intent, ChainName: in.ChainName,
 	})
-	return connectionReceipt(ctx, c, r, err)
+	return connectionReceipt(ctx, c, r, err, false)
 }
 
 func callerName(req *sdk.CallToolRequest) (string, error) {
@@ -66,13 +71,13 @@ func callerName(req *sdk.CallToolRequest) (string, error) {
 	return "", errors.New("bad_request: supply a client title or name during MCP initialization")
 }
 
-func (t walletTools) get(ctx context.Context, _ *sdk.CallToolRequest, in requestLookup) (*sdk.CallToolResult, connectionResult, error) {
+func (t walletTools) get(ctx context.Context, _ *sdk.CallToolRequest, in approvalLookup) (*sdk.CallToolResult, connectionResult, error) {
 	c, err := t.readyClient(ctx)
 	if err != nil {
 		return nil, connectionResult{}, err
 	}
 	r, err := c.GetConnection(ctx, in.RequestID)
-	return connectionReceipt(ctx, c, r, err)
+	return connectionReceipt(ctx, c, r, err, in.CopyLink)
 }
 
 func (t walletTools) cancel(ctx context.Context, _ *sdk.CallToolRequest, in requestLookup) (*sdk.CallToolResult, connectionResult, error) {
@@ -85,7 +90,7 @@ func (t walletTools) cancel(ctx context.Context, _ *sdk.CallToolRequest, in requ
 	if errors.As(err, &failure) && failure.Code == "connection_conflict" {
 		r, err = c.GetConnection(ctx, in.RequestID)
 	}
-	return connectionReceipt(ctx, c, r, err)
+	return connectionReceipt(ctx, c, r, err, false)
 }
 
 func (t walletTools) readyClient(ctx context.Context) (*client.Client, error) {
@@ -97,7 +102,7 @@ func (t walletTools) readyClient(ctx context.Context) (*client.Client, error) {
 	return c, err
 }
 
-func connectionReceipt(ctx context.Context, c *client.Client, r api.ConnectionResponse, err error) (*sdk.CallToolResult, connectionResult, error) {
+func connectionReceipt(ctx context.Context, c *client.Client, r api.ConnectionResponse, err error, copyLink bool) (*sdk.CallToolResult, connectionResult, error) {
 	var approvalURL string
 	if err == nil && r.State == "pending" {
 		approvalURL, err = c.ApprovalLink(ctx, "connection", r.ID, r.ExpiresAt)
@@ -116,7 +121,7 @@ func connectionReceipt(ctx context.Context, c *client.Client, r api.ConnectionRe
 	text := fmt.Sprintf("Connection %s (%s), chain %s.", r.ID, r.State, r.ChainID)
 	if approvalURL != "" {
 		url = approvalURL
-		text = approvalPrompt("Connect wallet", url)
+		text = approvalPrompt("Connect wallet", url, copyLink)
 	}
 	if r.SessionID != "" {
 		text += "\nSession ID: " + r.SessionID
