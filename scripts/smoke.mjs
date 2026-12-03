@@ -99,7 +99,12 @@ try {
     const create = tools.find(tool => tool.name === 'create_connection');
     assert.deepEqual([...create.inputSchema.required].sort(), ['chainId', 'requestId']);
     assert.equal(create.inputSchema.additionalProperties, false);
-    const txSchema = tools.find(tool => tool.name === 'create_transaction').inputSchema;
+    const createTx = tools.find(tool => tool.name === 'create_transaction');
+    assert.match(createTx.description, /native amount and recipient/);
+    assert.match(createTx.description, /still-valid quote.*same transaction/);
+    assert.match(createTx.description, /missing, stale.*still offer review/);
+    assert.match(createTx.description, /known zeros.*intended test amount/);
+    const txSchema = createTx.inputSchema;
     assert.deepEqual([...txSchema.required].sort(), ['requestId', 'sessionId', 'transaction']);
     assert.deepEqual([...txSchema.properties.transaction.required].sort(), ['chainId', 'from', 'to']);
     assert.equal(txSchema.properties.transaction.additionalProperties, false);

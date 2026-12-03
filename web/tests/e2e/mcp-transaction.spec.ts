@@ -105,6 +105,7 @@ test('MCP follows the original wallet handoff through uncertainty to a late hash
     const uncertain = await request('tools/call', {name: 'get_transaction', arguments: {requestId, copyLink: true}});
     expect(uncertain.structuredContent).toMatchObject({id: requestId, state: 'uncertain'});
     expect(uncertain.structuredContent.txHash).toBeUndefined();
+    expect(uncertain.structuredContent.explorerUrl).toBeUndefined();
     expect(uncertain.structuredContent).not.toHaveProperty('url');
     expect(uncertain.content[0].text).not.toContain(origin);
     expect(uncertain.content[0].text).toContain('may have been broadcast');
@@ -120,10 +121,11 @@ test('MCP follows the original wallet handoff through uncertainty to a late hash
     const get = () => request('tools/call', {name: 'get_transaction', arguments: {requestId}});
     await expect.poll(async () => (await get()).structuredContent.txHash).toBe(hash);
     const sent = await get();
-    expect(sent.structuredContent).toMatchObject({id: requestId, state: 'sent', txHash: hash});
+    const explorerUrl = 'https://evmtestnet.confluxscan.org/tx/' + hash;
+    expect(sent.structuredContent).toMatchObject({id: requestId, state: 'sent', txHash: hash, explorerUrl});
     expect(sent.structuredContent).not.toHaveProperty('url');
     expect(sent.content[0].text).not.toContain(origin);
-    expect(sent.content[0].text).toContain(hash);
+    expect(sent.content[0].text).toContain('](' + explorerUrl + ')');
   });
   expect(await page.evaluate(() => window.reviewWallet.sends.length)).toBe(1);
 });

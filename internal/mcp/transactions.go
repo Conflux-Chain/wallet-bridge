@@ -20,9 +20,28 @@ type transactionInput[T any] struct {
 
 type transactionResult struct {
 	api.TransactionResponse
-	Kind string `json:"kind"`
-	URL  string `json:"url,omitempty" jsonschema:"Approval link while the transaction is pending."`
+	Kind        string `json:"kind"`
+	URL         string `json:"url,omitempty" jsonschema:"Approval link while the transaction is pending."`
+	ExplorerURL string `json:"explorerUrl,omitempty" jsonschema:"Block explorer link for a sent transaction on a known network."`
 }
+
+// Bridge stores validated hashes and canonical hexadecimal chain IDs.
+var transactionExplorers = map[string]string{
+	"0x406":    "https://evm.confluxscan.org/tx/",
+	"0x47":     "https://evmtestnet.confluxscan.org/tx/",
+	"0x1":      "https://etherscan.io/tx/",
+	"0xaa36a7": "https://sepolia.etherscan.io/tx/",
+	"0xa":      "https://optimistic.etherscan.io/tx/",
+	"0x38":     "https://bscscan.com/tx/",
+	"0x89":     "https://polygonscan.com/tx/",
+	"0x2105":   "https://basescan.org/tx/",
+	"0xa4b1":   "https://arbiscan.io/tx/",
+}
+
+const receiptGuidance = "Show Sent and the full hash immediately, linking it to explorerUrl when supplied. " +
+	"If this conversation has a read-only receipt tool for this chain, use it automatically, up to three checks a few seconds apart. " +
+	"Verify the chain ID and transaction hash. For a mined receipt, report execution succeeded for status 0x1 or execution failed for 0x0 and stop. " +
+	"If no receipt has appeared by then, the tool is unavailable, or the result cannot be verified, report on-chain outcome pending and keep the hash for later lookup."
 
 func (t walletTools) createTransaction(ctx context.Context, req *sdk.CallToolRequest, in transactionInput[map[string]json.RawMessage]) (*sdk.CallToolResult, transactionResult, error) {
 	if !t.uiEmbedded {
@@ -82,13 +101,21 @@ func transactionReceipt(ctx context.Context, c *client.Client, r api.Transaction
 	if approvalURL != "" {
 		text = approvalPrompt("Review transaction", approvalURL, copyLink)
 	}
+	result := transactionResult{TransactionResponse: r, Kind: "transaction", URL: approvalURL}
 	switch r.State {
 	case "awaiting_wallet":
 		text += "\nThe wallet is processing the send. Wait for its response and check this request again."
 	case "uncertain":
 		text += "\nThe transaction may have been broadcast. End automatic waiting. Use get_transaction later with this request ID to check for a late hash. Do not resend."
 	case "sent":
-		text += "\nTransaction hash: " + r.TxHash + ". Check the receipt separately for on-chain execution."
+		if base := transactionExplorers[r.Transaction.ChainID]; base != "" {
+			result.ExplorerURL = base + r.TxHash
+		}
+		text += "\nTransaction hash: " + r.TxHash
+		if result.ExplorerURL != "" {
+			text += "\n[View transaction](" + result.ExplorerURL + ")"
+		}
+		text += "\n" + receiptGuidance
 	}
-	return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: text}}}, transactionResult{r, "transaction", approvalURL}, nil
+	return &sdk.CallToolResult{Content: []sdk.Content{&sdk.TextContent{Text: text}}}, result, nil
 }
