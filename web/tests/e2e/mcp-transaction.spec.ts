@@ -30,8 +30,7 @@ test('MCP creates one immutable review for raw calldata and replays it after Ses
     expect(url.startsWith(locator + '#approval=')).toBe(true);
     expect(receipt).toMatchObject({ id: requestId, sessionId, state: 'pending', intent: '', clientName: options.clientInfo.title,
       transaction: { ...transaction, chainId: '0x47', value: '0x0' } });
-    expect(result.content[0].text).toContain('](' + url + ')');
-    expect(result.content[0].text).toContain('在系统默认浏览器继续');
+    expect(result.content[0].text).toBe(`[Review transaction](${url}) in the browser with your wallet extension.`);
     await page.context().clearCookies();
     await install(page);
     await page.goto(url);

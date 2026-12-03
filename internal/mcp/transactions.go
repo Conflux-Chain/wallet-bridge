@@ -80,7 +80,7 @@ func transactionReceipt(ctx context.Context, c *client.Client, r api.Transaction
 	}
 	text := fmt.Sprintf("Transaction %s (%s), chain %s.", r.ID, r.State, r.Transaction.ChainID)
 	if approvalURL != "" {
-		text += approvalPrompt("transaction", approvalURL, r.ExpiresAt)
+		text = approvalPrompt("Review transaction", approvalURL)
 	}
 	switch r.State {
 	case "awaiting_wallet":

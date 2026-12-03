@@ -35,8 +35,7 @@ test('MCP reconnects by the original ID and reads the browser consent result', a
     expect(url.startsWith(locator + '#approval=')).toBe(true);
     expect(replay.structuredContent).toEqual({ ...original, kind: 'connection', url });
     expect((await call('get_connection', {requestId})).structuredContent).toEqual(replay.structuredContent);
-    expect(replay.content[0].text).toContain('](' + url + ')');
-    expect(replay.content[0].text).toContain('在系统默认浏览器继续');
+    expect(replay.content[0].text).toBe(`[Connect wallet](${url}) in the browser with your wallet extension.`);
     const changed = await call('create_connection', { ...input, chainId: '1' });
     expect(changed.isError).toBe(true);
     expect(changed.content[0].text).toContain('connection_conflict');

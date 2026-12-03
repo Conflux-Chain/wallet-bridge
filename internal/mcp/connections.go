@@ -116,7 +116,7 @@ func connectionReceipt(ctx context.Context, c *client.Client, r api.ConnectionRe
 	text := fmt.Sprintf("Connection %s (%s), chain %s.", r.ID, r.State, r.ChainID)
 	if approvalURL != "" {
 		url = approvalURL
-		text += approvalPrompt("connection", url, r.ExpiresAt)
+		text = approvalPrompt("Connect wallet", url)
 	}
 	if r.SessionID != "" {
 		text += "\nSession ID: " + r.SessionID
