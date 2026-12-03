@@ -22,6 +22,10 @@ function pendingReport(request: string): Report | undefined {
   catch { return undefined; }
 }
 
+export function hasPendingWalletReport(request: string) {
+  return !!pendingReport(request);
+}
+
 export function WalletReport({ request, grant, approval, onReceipt }: {
   request: string; grant?: string; approval?: PageApproval; onReceipt: (receipt: TransactionReceipt) => void;
 }) {
