@@ -150,6 +150,7 @@ test('copied transaction link keeps one sender and accepts its late hash after r
     await expect(card.getByRole('button', { name: '复制目标地址' })).toBeVisible();
     await expect(card.getByText('Conflux eSpace Testnet（71）', { exact: true })).toBeVisible();
     await expect(footer.getByRole('button')).toHaveCount(0);
+    await expect(page.getByText('可以关闭此页。')).toHaveCount(0);
     expect(await sends(page)).toBe(1);
     await second.clock.fastForward(3500);
     await expect(second.getByRole('alert')).toContainText('请回到发起方查询原请求');
@@ -164,8 +165,10 @@ test('copied transaction link keeps one sender and accepts its late hash after r
     await expect(footer.locator('.wallet-spinner')).toHaveCount(0);
     await release.click();
     await expect(page.getByRole('status')).toHaveText('结果未确定');
+    await expect(page.getByText('可以关闭此页。')).toHaveCount(0);
     await page.evaluate(result => window.reviewWallet.finishSend({ hash: result }), hash);
     await expect(footer.getByText(hash, { exact: true })).toBeVisible();
+    await expect(page.getByText('可以关闭此页。')).toBeVisible();
     expect(await connectionClient('transactions/' + id)).toMatchObject({ state: 'sent', txHash: hash });
     expect(await sends(page)).toBe(1);
     expect((await page.request.get(origin + '/api/v1/browser/activity')).status()).toBe(401);
@@ -182,9 +185,11 @@ test('refresh delivers a saved scoped wallet result with the original sender ide
   await expect.poll(() => sends(page)).toBe(1);
   await page.evaluate(result => window.reviewWallet.finishSend({ hash: result }), hash);
   await expect(page.getByRole('button', { name: '补交钱包结果' })).toBeVisible();
+  await expect(page.getByText('可以关闭此页。')).toHaveCount(0);
   await page.unroute(path);
   await page.reload();
   await expect(page.getByText(hash, { exact: true })).toBeVisible();
+  await expect(page.getByText('可以关闭此页。')).toBeVisible();
   expect(await sends(page)).toBe(0);
   expect(await page.evaluate(id => sessionStorage.getItem('wallet-bridge.result.' + id), id)).toBeNull();
 });

@@ -1,4 +1,5 @@
 import { OpenInBrowser } from '../OpenInBrowser';
+import { ApprovalCompletion } from '../ApprovalCompletion';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { readTransaction, finishReview, TransactionReadError, type TransactionReceipt, type TransactionReview } from '../api/transactions';
 import { networkLabel, networks } from '../wallet/networks';
@@ -6,7 +7,7 @@ import type { WalletDiscovery } from '../wallet/discovery';
 import { useWalletDiscovery } from '../wallet/useWalletDiscovery';
 import { WalletBrowserGuide } from '../wallet/WalletBrowserGuide';
 import { TransactionWallet } from './TransactionWallet';
-import { WalletReport } from './WalletReport';
+import { hasPendingWalletReport, WalletReport } from './WalletReport';
 import type { PageApproval, WalletOperation } from '../api/browser';
 import { WalletOperationNotice } from '../connection/WalletOperationNotice';
 import { useReviewExecution, type ReviewExecution } from './useReviewExecution';
@@ -62,10 +63,11 @@ function WalletSendStatus({ wallet, state, txHash, execution }: {
   </footer>;
 }
 
-function ReviewDetails({ review, execution, blocker, canSend, discovery, rejectAction, onMismatch, receipt }: {
+function ReviewDetails({ review, execution, blocker, canSend, discovery, rejectAction, onMismatch, receipt, completion }: {
   review: TransactionReview; execution?: ReviewExecution; blocker?: WalletOperation; canSend: boolean; discovery: WalletDiscovery;
   rejectAction?: ReactNode;
   receipt?: TransactionReceipt;
+  completion: ReactNode;
   onMismatch: (mismatch: boolean) => void;
 }) {
   const [actionBar, setActionBar] = useState<HTMLElement | null>(null);
@@ -134,6 +136,7 @@ function ReviewDetails({ review, execution, blocker, canSend, discovery, rejectA
     </div>
     {localSend && <WalletSendStatus wallet={review.wallet} execution={execution} state={receipt?.state ?? review.state} txHash={receipt?.txHash ?? review.txHash} />}
     {pending && (rejectAction || canSend) && <footer ref={setActionBar} className="review-actions">{rejectAction}</footer>}
+    {completion}
   </article>;
 }
 
@@ -225,6 +228,9 @@ export function TransactionPage({ id, grant, approval, canReject, canCoordinate,
     }
   }
   const report = canReject && <WalletReport request={id} grant={grant} approval={approval} onReceipt={onReceipt} />;
+  const state = receipt?.state ?? review?.state;
+  const completion = (state === 'sent' || state === 'rejected') && !execution.busy &&
+    execution.progress?.phase !== 'interrupted_calling' && !hasPendingWalletReport(id) && <ApprovalCompletion />;
   if (!receipt && (reconnecting || statusUnavailable)) return <main>{report}<p role="status">正在重新连接…</p></main>;
   if (approval && !receipt && !error && !review) return <main>{report}<p role="status">正在读取交易…</p></main>;
   if (approval && !receipt && !execution.sending && review?.state === 'pending' && wallets.length === 0) {
@@ -246,7 +252,8 @@ export function TransactionPage({ id, grant, approval, canReject, canCoordinate,
       {receipt.state === 'uncertain' && <p>交易可能已广播，请回到发起方按原请求 ID 查询。</p>}
       <dl><div><dt>请求 ID</dt><dd><code>{id}</code></dd></div>
         {receipt.txHash && <div><dt>交易 hash</dt><dd><CopyValue value={receipt.txHash} label="交易 hash" /></dd></div>}</dl>
-    </section> : error ? <p role="alert">{error}</p> : review ? <ReviewDetails discovery={discovery} review={review} receipt={receipt} execution={watch || execution.walletCall ? execution : undefined} blocker={blocker} canSend={canReject && canCoordinate}
+      {completion}
+    </section> : error ? <p role="alert">{error}</p> : review ? <ReviewDetails discovery={discovery} review={review} receipt={receipt} completion={completion} execution={watch || execution.walletCall ? execution : undefined} blocker={blocker} canSend={canReject && canCoordinate}
       onMismatch={setWalletMismatch} rejectAction={canReject && !execution.sending && <button type="button" className="secondary"
         aria-label={cancel ? '取消这笔交易' : '拒绝这笔交易'} disabled={rejecting} onClick={reject}>{cancel ? '取消' : '拒绝'}</button>} /> :
       <p role="status">{rejectUnconfirmed ? '正在核对操作结果…' : '正在读取交易…'}</p>}

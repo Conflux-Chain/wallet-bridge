@@ -57,6 +57,7 @@ test('a fresh wallet browser receives the same connection and confirms only once
     await expect(page.getByRole('button', { name: '复制完整链接' })).toBeVisible();
     await wallet.getByRole('button', { name: '同意连接' }).click();
     await expect(wallet.getByRole('heading', { name: '已同意连接' })).toBeVisible();
+    await expect(wallet.getByText('可以关闭此页。', { exact: true })).toBeVisible();
     await expect(page.getByRole('status')).toContainText('本次连接已结束或已到期');
     await expect(wallet.getByRole('heading', { name: '已同意连接' })).toBeVisible();
     const result = await connectionClient('connections/' + id);
@@ -118,10 +119,47 @@ test('refresh keeps the original link and rejection closes it for later visits',
   await expect(page.getByRole('button', { name: '连接钱包' })).toBeEnabled();
   await page.getByRole('button', { name: '拒绝本次连接' }).click();
   await expect(page.getByRole('heading', { name: '已拒绝本次连接' })).toBeVisible();
+  await expect(page.getByText('可以关闭此页。', { exact: true })).toBeVisible();
   expect((await connectionClient('connections/' + id)).state).toBe('rejected');
   await page.reload();
   await expect(page.getByRole('status')).toContainText('请回到发起方查看结果');
   await expect(page.getByRole('button', { name: '拒绝本次连接' })).toHaveCount(0);
+});
+
+test('completed connections offer a user-initiated close with a manual fallback', async ({ page, context }) => {
+  await context.addInitScript(() => {
+    Object.defineProperty(window, 'ethereum', { value: { request() {}, on() {}, removeListener() {} } });
+  });
+  await page.goto(origin);
+  for (const blocked of [false, true]) {
+    const { url } = await pendingLink();
+    const opened = page.waitForEvent('popup');
+    await page.evaluate(link => { window.open(link); }, url);
+    const popup = await opened;
+    await popup.getByRole('button', { name: '拒绝本次连接' }).click();
+    const close = popup.getByRole('button', { name: '关闭此页' });
+    if (blocked) {
+      await popup.evaluate(() => { window.close = () => {}; });
+      await close.click();
+      await expect(close).toHaveCount(0);
+      await expect(popup.getByText('请点击浏览器标签页上的 × 关闭此页。')).toBeVisible();
+      await expect(popup.getByRole('heading', { name: '已拒绝本次连接' })).toBeVisible();
+      await popup.close();
+    } else {
+      // Chromium can close the target before Playwright acknowledges the click.
+      await Promise.all([
+        popup.waitForEvent('close'),
+        close.click().catch(error => {
+          if (!String(error).includes('Target page, context or browser has been closed')) throw error;
+        }),
+      ]);
+    }
+  }
+  const { url } = await pendingLink();
+  await page.goto(url);
+  await page.getByRole('button', { name: '拒绝本次连接' }).click();
+  await expect(page.getByText('可以关闭此页。')).toBeVisible();
+  await expect(page.getByRole('button', { name: '关闭此页' })).toHaveCount(0);
 });
 
 test('malformed and mismatched links stay out of management even with an existing grant', async ({ page }) => {

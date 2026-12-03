@@ -1,4 +1,5 @@
 import { OpenInBrowser } from '../OpenInBrowser';
+import { ApprovalCompletion } from '../ApprovalCompletion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { connectionAPI, ConnectionError, newID, type Connection, type Execution } from '../api/connections';
 import type { PageApproval, WalletOperation } from '../api/browser';
@@ -350,6 +351,7 @@ export function ConnectionPage({ id, approval, operation, statusUnavailable, ref
       {pending && request.walletBusy && <p>钱包正在处理其他请求，结束后可继续连接。</p>}
       <div className="connection-controls" aria-busy={busy}>
         {!!request && !pending && <h2>{request.state === 'pending' ? '连接请求已到期' : terminal[request.state]}</h2>}
+        {(request?.state === 'succeeded' || request?.state === 'rejected') && !busy && !canResume && <ApprovalCompletion />}
         <p role="status">{message || (busy ? '正在处理…' : !request ? '正在读取请求…' : '')}</p>
         {pending && available && <>
           {wallet && walletPicker}
