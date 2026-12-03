@@ -150,6 +150,7 @@ func run(ctx context.Context, config Config, listen func(string, string) (net.Li
 		WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8 << 10,
 		ErrorLog: log.New(io.Discard, "", 0),
 	}
+	closePreconnectionsOnShutdown(server)
 	defer server.Close()
 	served := make(chan error, 1)
 	go func() { served <- server.Serve(listener) }()
@@ -203,6 +204,35 @@ running:
 		return &Error{"serve_failed", "The HTTP listener stopped unexpectedly", err}
 	}
 	return maintenanceErr
+}
+
+// A browser can open a TCP connection before it has a request. net/http gives
+// these connections a grace period as long as the Bridge's entire stop budget.
+func closePreconnectionsOnShutdown(server *http.Server) {
+	var mu sync.Mutex
+	pending := make(map[net.Conn]struct{})
+	server.ConnState = func(conn net.Conn, state http.ConnState) {
+		mu.Lock()
+		defer mu.Unlock()
+		if state != http.StateNew {
+			delete(pending, conn)
+			return
+		}
+		if pending == nil {
+			// Accept may have completed just before the listener closed.
+			conn.Close()
+			return
+		}
+		pending[conn] = struct{}{}
+	}
+	server.RegisterOnShutdown(func() {
+		mu.Lock()
+		defer mu.Unlock()
+		for conn := range pending {
+			conn.Close()
+		}
+		pending = nil
+	})
 }
 
 func maintainConnections(ctx context.Context, connections *app.ConnectionService, restart bool) error {

@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -147,6 +148,67 @@ func TestLifecycle(t *testing.T) {
 			}
 			listener.Close()
 		})
+	}
+}
+
+func TestShutdownReleasesPreconnectionAndDrainsActiveRequest(t *testing.T) {
+	entered := make(chan struct{})
+	release, finish := context.WithCancel(context.Background())
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(entered)
+		<-release.Done()
+		io.WriteString(w, "complete")
+	}))
+	closePreconnectionsOnShutdown(server.Config)
+	server.Start()
+	defer server.Close()
+	defer finish()
+
+	preconnection, err := net.DialTimeout("tcp", server.Listener.Addr().String(), time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer preconnection.Close()
+	client := server.Client()
+	client.Timeout = 5 * time.Second
+	response := make(chan error, 1)
+	go func() {
+		res, err := client.Get(server.URL)
+		if err == nil {
+			defer res.Body.Close()
+			var data []byte
+			data, err = io.ReadAll(res.Body)
+			if err == nil && string(data) != "complete" {
+				err = errors.New("incomplete response")
+			}
+		}
+		response <- err
+	}()
+	select {
+	case <-entered:
+	case err := <-response:
+		t.Fatalf("request did not enter handler: %v", err)
+	case <-time.After(5 * time.Second):
+		t.Fatal("waiting for active request")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	stopped := make(chan error, 1)
+	go func() { stopped <- server.Config.Shutdown(ctx) }()
+
+	if err := preconnection.SetReadDeadline(time.Now().Add(3 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	var buf [1]byte
+	if _, err := preconnection.Read(buf[:]); !errors.Is(err, io.EOF) {
+		t.Fatalf("unused connection remained open or closed unexpectedly: %v", err)
+	}
+	finish()
+	if err := <-response; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-stopped; err != nil {
+		t.Fatal(err)
 	}
 }
 
