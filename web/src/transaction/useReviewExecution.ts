@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { newID } from '../api/connections';
 import { changeReview, interruptReview, observeReview, postReviewCommand, ReviewCommandError, type ReviewProgress } from '../api/transaction-execution';
@@ -81,7 +82,7 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
       owner.current = undefined;
       if (live.current) {
         setMessage(error instanceof ReviewCommandError && error.message === 'wallet_busy'
-          ? '钱包正在处理其他请求，请稍后重试。' : '审阅状态已改变，请核对原交易的最新进度。');
+          ? t("钱包正在处理其他请求，请稍后重试。") : t("审阅状态已改变，请核对原交易的最新进度。"));
       }
     } finally {
       if (working.current === operation) {
@@ -117,7 +118,7 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
       lease.lastCall = callId;
       try {
         if (!live.current || working.current !== operation || owner.current !== lease || !permit.invoke || permit.phase !== 'calling') {
-          return '钱包操作未执行，请重新核对后重试。';
+          return t("钱包操作未执行，请重新核对后重试。");
         }
         return await walletCall();
       } finally {
@@ -132,7 +133,7 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
     if (previous) return run(async operation => {
       const lease = await acquire(operation, previous);
       if (lease) setRecoveredId(lease.id);
-      return lease ? '已恢复审阅。' : '已解除原钱包操作的占用。';
+      return lease ? t("已恢复审阅。") : t("已解除原钱包操作的占用。");
     }, 'recover');
   }
 
@@ -140,7 +141,7 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
     return run(async () => {
       const receipt = await postReviewCommand<TransactionReceipt>('browser/transactions/' + transaction + '/acknowledge', {}, approval);
       if (approval) onReceipt(receipt);
-      return '已解除原发送弹窗的占用。';
+      return t("已解除原发送弹窗的占用。");
     }, 'recover');
   }
 
@@ -151,7 +152,7 @@ export function useReviewExecution(transaction: string, watch: 'pending' | 'term
       const lease = await acquire(operation);
       if (!lease) throw new Error('Review unavailable');
       const ownsReview = () => live.current && working.current === operation && owner.current === lease;
-      if (!await checkWallet() || !ownsReview()) return '钱包状态已改变，请重新核对后发送。';
+      if (!await checkWallet() || !ownsReview()) return t("钱包状态已改变，请重新核对后发送。");
       const callId = newID();
       const { from: account, chainId } = review.transaction;
       const permit = await postReviewCommand<{ invoke: boolean; transaction?: TransactionReview['transaction'] }>(

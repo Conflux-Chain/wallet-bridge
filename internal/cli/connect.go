@@ -72,7 +72,7 @@ func runConnect(args []string, deps Dependencies, stdout, stderr io.Writer) int 
 	defer stop()
 	c, err := deps.NewClient(*dir)
 	if err == nil {
-		err = c.EnsureApprovalPage(ctx, "connection")
+		err = c.EnsureApprovalPage(ctx, "connection", false)
 	}
 	if err != nil {
 		return requestCommandError(ctx, stderr, opts.asJSON, "connection", "", "", err)

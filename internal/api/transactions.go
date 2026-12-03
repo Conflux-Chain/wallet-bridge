@@ -62,7 +62,7 @@ func (h *handler) createTransaction(w http.ResponseWriter, r *http.Request) {
 		fields[name] = value
 	}
 	result, err := h.config.Transactions.CreateTransactionRequest(r.Context(), app.TransactionRequestInput{
-		ID: input.ID, SessionID: input.SessionID, ClientName: input.ClientName, Intent: input.Intent, Fields: fields,
+		ID: input.ID, SessionID: input.SessionID, ClientName: input.ClientName, Intent: input.Intent, UILanguage: pageLanguage(input.UILanguage), Fields: fields,
 	}, time.Now())
 	writeTransaction(w, result, err)
 }

@@ -19,6 +19,7 @@ type TransactionRequestInput struct {
 	ID         string
 	SessionID  string
 	ClientName string
+	UILanguage string
 	Intent     string
 	Fields     map[string]string
 }
@@ -40,6 +41,7 @@ type TransactionRequest struct {
 	ID          string
 	SessionID   string
 	ClientName  string
+	UILanguage  string
 	Intent      string
 	Transaction Transaction
 	CreatedAt   time.Time

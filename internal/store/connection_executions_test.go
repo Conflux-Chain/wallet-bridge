@@ -17,7 +17,11 @@ import (
 
 func executionFixture(t *testing.T, s *Store, index int) (app.ConnectionRequest, app.ConnectionExecutionRef, time.Time) {
 	t.Helper()
-	r := createPendingConnection(t, s, index)
+	return executionRefFixture(t, s, createPendingConnection(t, s, index), index)
+}
+
+func executionRefFixture(t *testing.T, s *Store, r app.ConnectionRequest, index int) (app.ConnectionRequest, app.ConnectionExecutionRef, time.Time) {
+	t.Helper()
 	g, digest := fixture(index)
 	if err := s.CreateBrowserGrant(context.Background(), g, digest); err != nil {
 		t.Fatal(err)

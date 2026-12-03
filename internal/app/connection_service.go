@@ -16,6 +16,7 @@ import (
 type ConnectionInput struct {
 	ID         string
 	ClientName string
+	UILanguage string
 	Intent     string
 	ChainID    string
 	ChainName  string
@@ -66,7 +67,7 @@ func (a *ConnectionService) Create(ctx context.Context, input ConnectionInput) (
 	}
 	now := a.now().UTC().Truncate(time.Millisecond)
 	request := ConnectionRequest{
-		ID: input.ID, ClientName: input.ClientName, Intent: input.Intent,
+		ID: input.ID, ClientName: input.ClientName, Intent: input.Intent, UILanguage: input.UILanguage,
 		ChainID: chain, ChainName: input.ChainName, State: ConnectionPending,
 		CreatedAt: now, ExpiresAt: now.Add(ConnectionRequestLifetime),
 	}
@@ -81,7 +82,7 @@ func (a *ConnectionService) Create(ctx context.Context, input ConnectionInput) (
 	if err != nil {
 		return ConnectionRequest{}, err
 	}
-	if original.ClientName != request.ClientName || original.Intent != request.Intent ||
+	if original.ClientName != request.ClientName || original.Intent != request.Intent || original.UILanguage != request.UILanguage ||
 		original.ChainID != request.ChainID || original.ChainName != request.ChainName {
 		return original, ErrConnectionConflict
 	}

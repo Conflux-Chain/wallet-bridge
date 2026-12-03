@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 // Native currencies of the EVM networks named by the Bridge UI.
 export const networks = new Map<string, { name: string; symbol: string; decimals: number }>([
   ['0x406', { name: 'Conflux eSpace', symbol: 'CFX', decimals: 18 }],
@@ -12,8 +13,8 @@ export const networks = new Map<string, { name: string; symbol: string; decimals
 ]);
 
 export function networkLabel(chainId: string, chainName?: string) {
-  if (!/^(?:0x[0-9a-f]+|[0-9]+)$/i.test(chainId)) return '网络 ID 无效';
+  if (!/^(?:0x[0-9a-f]+|[0-9]+)$/i.test(chainId)) return t("网络 ID 无效");
   const id = BigInt(chainId);
   const name = chainName?.trim() || networks.get('0x' + id.toString(16))?.name;
-  return name ? `${name}（${id}）` : `网络 ID ${id}`;
+  return name ? t("{0}（{1}）", name, id) : t("网络 ID {0}", id);
 }

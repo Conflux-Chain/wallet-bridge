@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { browserRequest, type PageApproval } from './browser';
 
 export interface ReviewProgress {
@@ -16,7 +17,7 @@ const path = (transaction: string) => 'browser/transactions/' + transaction + '/
 
 export async function observeReview(transaction: string, approval?: PageApproval): Promise<ReviewProgress> {
   const response = await browserRequest(path(transaction), undefined, approval);
-  if (!response.ok) throw new Error('无法读取审阅进度。');
+  if (!response.ok) throw new Error(t("无法读取审阅进度。"));
   return response.json();
 }
 
@@ -28,7 +29,7 @@ export async function postReviewCommand<T>(endpoint: string, body: object, appro
   async function submit() {
     const response = await browserRequest(endpoint, body, approval);
     if (!response.ok) {
-      if (response.status >= 500) throw new Error('服务暂时不可用。');
+      if (response.status >= 500) throw new Error(t("服务暂时不可用。"));
       throw new ReviewCommandError((await response.json()).code);
     }
     return response.json();

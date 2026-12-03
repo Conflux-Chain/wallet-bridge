@@ -136,7 +136,8 @@ footer p { margin-bottom: 4px; }
 .connection-actions button { min-height: 44px; }
 @media (max-width: 480px) {
   .connection-summary div { grid-template-columns: 7em minmax(0, 1fr); gap: 6px; }
-  .connection-actions button { padding-inline: 10px; }
+  .connection-actions { flex-wrap: nowrap; align-items: stretch; }
+  .connection-actions button { padding-inline: 8px; min-width: 0; }
 }
 .connection-page a { display: inline-block; margin-top: 20px; }
 .connection-page [role=status]:empty { display: none; }

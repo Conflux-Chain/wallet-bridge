@@ -10,7 +10,7 @@ const (
 
 type APIVersion struct {
 	Major int `json:"major" example:"1"`
-	Minor int `json:"minor" example:"24"`
+	Minor int `json:"minor" example:"25"`
 }
 
 type InfoResponse struct {

@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { useRef, useState, type ReactNode } from 'react';
 import { bridgeOrigin, browserRequest } from './api/browser';
 
@@ -25,14 +26,12 @@ export function OpenInBrowser({ proof, primary = false, children }: { proof?: st
 
   return <div>
     <div className={primary ? 'actions' : undefined}>
-      <button type="button" className={primary ? undefined : 'secondary'} disabled={state === 'opening'} onClick={() => void open()}>
-        在系统默认浏览器继续
-      </button>
+      <button type="button" className={primary ? undefined : 'secondary'} disabled={state === 'opening'} onClick={() => void open()}>{t("在系统默认浏览器继续")}</button>
       {children}
     </div>
     <div aria-live="polite">
-      {state === 'opened' && <p>已请求系统打开原审批链接。请在装有钱包的浏览器中继续。</p>}
-      {state === 'error' && <p>暂时无法确认浏览器是否打开。你也可以把原审批链接复制到装有钱包的浏览器中。</p>}
+      {state === 'opened' && <p>{t("已请求系统打开原审批链接。请在装有钱包的浏览器中继续。")}</p>}
+      {state === 'error' && <p>{t("暂时无法确认浏览器是否打开。你也可以把原审批链接复制到装有钱包的浏览器中。")}</p>}
     </div>
   </div>;
 }

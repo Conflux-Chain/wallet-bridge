@@ -66,10 +66,23 @@ func insertSessionFixture(t *testing.T, s *Store, session app.Session) {
 	}
 }
 
+// Seed the historical request shape independently of current language persistence.
+func seedMigrationConnection(t *testing.T, s *Store, index int) app.ConnectionRequest {
+	t.Helper()
+	r := connectionFixture(index)
+	_, err := s.db.Exec(`INSERT INTO connection_requests
+(id, client_name, intent, chain_id, chain_name, state, created_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, r.ID, r.ClientName, r.Intent, r.ChainID, r.ChainName, r.State, r.CreatedAt.UnixMilli(), r.ExpiresAt.UnixMilli())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
 // Historical schemas use their own fixture writes, independent of current execution maintenance.
 func seedMigrationSession(t *testing.T, s *Store, index int) (app.ConnectionRequest, app.Session) {
 	t.Helper()
-	r := createPendingConnection(t, s, index)
+	r := seedMigrationConnection(t, s, index)
 	session := sessionFixture(r)
 	session.ID = fmt.Sprintf("%032x", index+1000)
 	insertSessionFixture(t, s, session)

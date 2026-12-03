@@ -224,6 +224,16 @@ ALTER TABLE wallet_executions ADD COLUMN approval_page_id TEXT
 INSERT INTO wallet_executions (id, connection_id, transaction_id, browser_grant_id, phase, last_seen_at, call_id, approval_page_id)
 SELECT id, connection_id, transaction_id, browser_grant_id, phase, last_seen_at, call_id, approval_page_id FROM scoped_connections;
 DROP TABLE scoped_connections;
+`, `
+ALTER TABLE connection_requests ADD COLUMN ui_language TEXT NOT NULL DEFAULT '' CHECK (ui_language IN ('', 'zh'));
+ALTER TABLE transaction_requests ADD COLUMN ui_language TEXT NOT NULL DEFAULT '' CHECK (ui_language IN ('', 'zh'));
+DROP VIEW transaction_status;
+CREATE VIEW transaction_status AS
+SELECT r.id, r.session_id, r.client_name, r.intent, r.ui_language, r.from_address, r.to_address, r.chain_id, r.value, r.data,
+       r.gas, r.gas_price, r.max_fee_per_gas, r.max_priority_fee_per_gas, r.created_at, r.expires_at,
+       coalesce(o.outcome, r.state) AS state, coalesce(o.reported_at, r.finished_at) AS finished_at,
+       r.handed_off_at, coalesce(o.tx_hash, '') AS tx_hash
+FROM transaction_requests r LEFT JOIN transaction_results o ON o.transaction_id = r.id;
 `}
 
 const closeSessionTransactionsV6 = `

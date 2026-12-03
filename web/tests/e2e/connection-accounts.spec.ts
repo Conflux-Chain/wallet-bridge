@@ -4,15 +4,15 @@ import { install } from './review-wallet-fixture';
 import { account as a, to as b } from './transaction-fixture';
 
 const c = '0x' + 'ee'.repeat(20);
-const chooseOther = (page: Page) => page.getByRole('button', { name: '在钱包中选择其他账户' });
-const consent = (page: Page) => page.getByRole('button', { name: '同意连接' });
+const chooseOther = (page: Page) => page.getByRole('button', { name: 'Choose account in wallet' });
+const consent = (page: Page) => page.getByRole('button', { name: 'Approve connection' });
 const accountRadio = (page: Page, name: string) => page.getByRole('radio', { name, exact: true });
 
 async function openConnection(page: Page, authorized: string[]) {
   const { id, url } = JSON.parse(await cli(['connect', '--no-open', '--no-wait', '--json', '--chain-id', '71']));
   await page.goto(url);
   await page.evaluate(accounts => { window.reviewWallet.accounts = accounts; }, authorized);
-  await page.getByRole('button', { name: '连接钱包' }).click();
+  await page.getByRole('button', { name: 'Connect wallet' }).click();
   await page.getByRole('dialog').getByRole('button', { name: /test\.wallet/ }).click();
   await expect(chooseOther(page)).toBeEnabled();
   return id as string;
@@ -20,7 +20,7 @@ async function openConnection(page: Page, authorized: string[]) {
 
 async function approve(page: Page, id: string, address: string) {
   await consent(page).click();
-  await expect(page.getByRole('heading', { name: '已同意连接' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Connection approved' })).toBeVisible();
   const { sessionId } = await connectionClient('connections/' + id);
   expect(await connectionClient('sessions/' + sessionId)).toMatchObject({ account: address, chainId: '0x47', wallet: { rdns: 'test.wallet' } });
   return sessionId as string;
@@ -73,8 +73,8 @@ test('three connections choose A, B and C, and the first transaction still requi
     window.reviewWallet.selectedAddress = c;
     window.reviewWallet.event('accountsChanged');
   }, [a, b, c]);
-  const send = page.getByRole('button', { name: '前往钱包确认' });
-  await expect(page.getByRole('group', { name: '账户纠正' })).toBeVisible();
+  const send = page.getByRole('button', { name: 'Confirm in wallet' });
+  await expect(page.getByRole('group', { name: 'Account mismatch' })).toBeVisible();
   await expect(send).toBeDisabled();
   await page.evaluate(address => { window.reviewWallet.selectedAddress = address; window.reviewWallet.event('accountsChanged'); }, a);
   await expect(send).toBeEnabled();
@@ -89,14 +89,14 @@ test('canceling account selection retains an authorized choice and unsupported w
     window.reviewWallet.requestAccountPermissions = async () => { throw { code: 4001 }; };
   });
   await chooseOther(page).click();
-  await expect(page.getByRole('status')).toContainText('已关闭钱包账户选择');
+  await expect(page.getByRole('status')).toContainText('Wallet account selection closed');
   await expect(accountRadio(page, b)).toBeChecked();
   await expect(consent(page)).toBeEnabled();
   await page.evaluate(() => {
     window.reviewWallet.requestAccountPermissions = async () => { throw { code: -32601 }; };
   });
   await chooseOther(page).click();
-  await expect(page.getByRole('note')).toContainText('在本站的连接设置中授权或切换账户');
+  await expect(page.getByRole('note')).toContainText('site settings to authorize or switch accounts');
   await page.evaluate(address => { window.reviewWallet.accounts = [address]; window.reviewWallet.event('accountsChanged'); }, c);
   await expect(page.getByText(c, { exact: true })).toBeVisible();
   expect((await connectionClient('connections/' + id)).state).toBe('pending');

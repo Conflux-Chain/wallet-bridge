@@ -10,6 +10,7 @@ type TransactionCreateRequest struct {
 	ID         string `json:"id" validate:"required" minlength:"32" maxlength:"32"`
 	SessionID  string `json:"sessionId" validate:"required" minlength:"32" maxlength:"32"`
 	ClientName string `json:"clientName" validate:"required"`
+	UILanguage string `json:"uiLanguage,omitempty"`
 	// Optional caller-supplied description, displayed separately from the transaction fields.
 	Intent      string                     `json:"intent,omitempty"`
 	Transaction map[string]json.RawMessage `json:"transaction" validate:"required" swaggertype:"object"`
@@ -31,6 +32,7 @@ type TransactionResponse struct {
 	ID          string             `json:"id"`
 	SessionID   string             `json:"sessionId"`
 	ClientName  string             `json:"clientName"`
+	UILanguage  string             `json:"uiLanguage,omitempty"`
 	Intent      string             `json:"intent"`
 	Transaction TransactionPayload `json:"transaction"`
 	State       string             `json:"state" enums:"pending,awaiting_wallet,sent,rejected,uncertain,canceled,expired"`
@@ -43,7 +45,7 @@ type TransactionResponse struct {
 
 func transactionResponse(req app.TransactionRequest) TransactionResponse {
 	result := TransactionResponse{
-		ID: req.ID, SessionID: req.SessionID, ClientName: req.ClientName, Intent: req.Intent,
+		ID: req.ID, SessionID: req.SessionID, ClientName: req.ClientName, Intent: req.Intent, UILanguage: req.UILanguage,
 		Transaction: TransactionPayload(req.Transaction), State: string(req.State), TxHash: req.TxHash,
 		CreatedAt: timestamp(req.CreatedAt), ExpiresAt: timestamp(req.ExpiresAt),
 	}

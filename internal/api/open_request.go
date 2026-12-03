@@ -19,6 +19,15 @@ func (target OpenBrowserRequest) pageURL() string {
 	return Origin + "/?" + target.Kind + "=" + target.ID
 }
 
+// The language hint also localizes loading and expired-link messages before a review can be read.
+func (target OpenBrowserRequest) approvalPageURL(proof, language string) string {
+	url := target.pageURL() + "#approval=" + proof
+	if language == "zh" {
+		url += "&lang=zh"
+	}
+	return url
+}
+
 // @Summary Open an approval link in the system default browser
 // @Description Opens a fixed local URL for this kind and ID. A supplied approval proof is forwarded only for the original pending request and deadline. Without a proof, opens the locator URL. No management grant or page key is transferred.
 // @Accept json
@@ -39,7 +48,7 @@ func (h *handler) openBrowserRequest(w http.ResponseWriter, r *http.Request) {
 		if !ok {
 			return
 		}
-		expires, ok := h.pendingApprovalDeadline(w, r, request)
+		expires, language, ok := h.pendingApprovalDeadline(w, r, request)
 		if !ok {
 			return
 		}
@@ -47,7 +56,7 @@ func (h *handler) openBrowserRequest(w http.ResponseWriter, r *http.Request) {
 			failure(w, http.StatusGone, "approval_unavailable", "The approval deadline no longer matches this request")
 			return
 		}
-		url += "#approval=" + proofs[0]
+		url = request.approvalPageURL(proofs[0], language)
 	}
 	if h.config.OpenBrowser == nil || h.config.OpenBrowser(url) != nil {
 		failure(w, http.StatusServiceUnavailable, "browser_open_failed", "Open the original approval link in your wallet browser")

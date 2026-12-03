@@ -73,6 +73,16 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, session.ID, session.ConnectionID, dig
 	}
 }
 
+func assertMigrationConnection(t *testing.T, s *Store, want app.ConnectionRequest) {
+	t.Helper()
+	got, err := scanConnection(s.db.QueryRow(`SELECT r.id, r.client_name, r.intent, '', r.chain_id, r.chain_name,
+r.state, r.created_at, r.expires_at, r.finished_at, s.id FROM connection_requests r
+LEFT JOIN sessions s ON s.connection_id = r.id WHERE r.id = ?`, want.ID))
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatal("rollback changed historical connection", got, err)
+	}
+}
+
 func assertResourceSchema(t *testing.T, s *Store) {
 	t.Helper()
 	var version, count int
@@ -212,7 +222,7 @@ func TestConnectionResourceMigrationRollback(t *testing.T) {
 					t.Fatal("failed migration lost original token columns or records", table, hashes, err)
 				}
 			}
-			assertConnectionUnchanged(t, s, request)
+			assertMigrationConnection(t, s, request)
 			assertSessionUnchanged(t, s, session)
 			// Repair only the deliberately invalid fixture, then retry the real step.
 			if stage == "copy" {

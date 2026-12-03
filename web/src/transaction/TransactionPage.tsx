@@ -1,3 +1,4 @@
+import { setPageLanguage, t } from '../i18n';
 import { OpenInBrowser } from '../OpenInBrowser';
 import { ApprovalCompletion } from '../ApprovalCompletion';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
@@ -25,21 +26,21 @@ function CopyValue({ value, label }: { value: string; label: string }) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(value);
-      setFeedback('已复制');
+      setFeedback(t("已复制"));
     } catch {
-      setFeedback('请选中原文复制');
+      setFeedback(t("请选中原文复制"));
     }
   }
   return <div className="copy-value">
     <code dir="ltr">{value}</code>
-    <button type="button" className="secondary copy" aria-label={'复制' + label} onClick={copy}>复制</button>
+    <button type="button" className="secondary copy" aria-label={t("复制{0}", label)} onClick={copy}>{t("复制")}</button>
     {feedback && <small role="status">{feedback}</small>}
   </div>;
 }
 
 function Fee({ label, value, unit }: { label: string; value?: string; unit: string }) {
-  return <div><dt>{label}</dt><dd>{value === undefined ? '由钱包估算' : <>
-    {BigInt(value).toString()} {unit}<small>调用方提供 · {value}</small>
+  return <div><dt>{label}</dt><dd>{value === undefined ? t("由钱包估算") : <>
+    {BigInt(value).toString()} {unit}<small>{t("调用方提供 · ")}{value}</small>
   </>}</dd></div>;
 }
 
@@ -50,15 +51,15 @@ function WalletSendStatus({ wallet, state, txHash, execution }: {
   const interrupted = awaiting && execution.sendInterrupted;
   const waiting = awaiting && !interrupted && execution.walletCall === 'waiting';
   const release = interrupted || (state === 'uncertain' && execution.progress?.phase === 'interrupted_calling');
-  let label: ReactNode = requestStates[state];
-  if (waiting) label = <>请在 <bdi>{wallet.kind === 'legacy' ? '钱包' : wallet.name}</bdi> 中确认交易</>;
-  else if (interrupted) label = '钱包调用已中断';
-  else if (awaiting) label = '钱包已返回';
+  let label: ReactNode = t(requestStates[state]);
+  if (waiting) label = t("请在 {0} 中确认交易", wallet.kind === 'legacy' ? t("钱包") : wallet.name);
+  else if (interrupted) label = t("钱包调用已中断");
+  else if (awaiting) label = t("钱包已返回");
   return <footer className="review-actions review-outcome">
     <p role="status">{waiting && <span className="wallet-spinner" aria-hidden="true" />}{label}</p>
-    {txHash && <CopyValue value={txHash} label="交易 hash" />}
-    {state === 'uncertain' && <p>交易可能已广播，请回到发起方按原请求 ID 查询。</p>}
-    {release && <button type="button" disabled={execution.recovering} onClick={execution.acknowledge}>已处理钱包弹窗，解除占用</button>}
+    {txHash && <CopyValue value={txHash} label={t("交易 hash")} />}
+    {state === 'uncertain' && <p>{t("交易可能已广播，请回到发起方按原请求 ID 查询。")}</p>}
+    {release && <button type="button" disabled={execution.recovering} onClick={execution.acknowledge}>{t("已处理钱包弹窗，解除占用")}</button>}
     {release && execution.message && <p aria-live="polite">{execution.message}</p>}
   </footer>;
 }
@@ -77,29 +78,29 @@ function ReviewDetails({ review, execution, blocker, canSend, discovery, rejectA
   const network = networks.get(tx.chainId);
   const units = BigInt(tx.value).toString();
   const amount = network ? nativeAmount(units, network.decimals) : units;
-  const unit = network?.symbol ?? '最小单位';
+  const unit = network?.symbol ?? t("最小单位");
   const hasData = tx.data !== '0x';
   const intent = review.intent.trim();
   const localSend = !!execution?.walletCall;
   const pending = review.state === 'pending' && !localSend;
-  return <article className="review-card" aria-label="交易审阅">
-    <section className="review-summary" aria-label="请求与金额">
-      <div className="review-context"><span><bdi>{review.clientName}</bdi>{hasData && intent ? ' 提供的说明' : ' 发起的交易'}</span>
-        {!localSend && <span className={'review-state ' + review.state} role="status">{requestStates[review.state]}</span>}</div>
-      <h1>{hasData ? <bdi>{intent || '交易请求'}</bdi> : <>发送 <bdi>{amount} {unit}</bdi></>}</h1>
-      {!hasData && <p>网络费另计</p>}
-      {!hasData && intent && <p>调用方说明 · <bdi>{intent}</bdi></p>}
-      {!intent && <p>调用方未提供说明</p>}
-      {hasData && <p>Bridge 尚未核实这笔交易会花费或收到多少代币。请在钱包中核对。</p>}
+  return <article className="review-card" aria-label={t("交易审阅")}>
+    <section className="review-summary" aria-label={t("请求与金额")}>
+      <div className="review-context"><span><bdi>{review.clientName}</bdi>{hasData && intent ? t(" 提供的说明") : t(" 发起的交易")}</span>
+        {!localSend && <span className={'review-state ' + review.state} role="status">{t(requestStates[review.state])}</span>}</div>
+      <h1>{hasData ? <bdi>{intent || t("交易请求")}</bdi> : <>{t("发送 ")}<bdi>{amount} {unit}</bdi></>}</h1>
+      {!hasData && <p>{t("网络费另计")}</p>}
+      {!hasData && intent && <p>{t("调用方说明 · ")}<bdi>{intent}</bdi></p>}
+      {!intent && <p>{t("调用方未提供说明")}</p>}
+      {hasData && <p>{t("Bridge 尚未核实这笔交易会花费或收到多少代币。请在钱包中核对。")}</p>}
     </section>
     <div className="review-body">
       <dl className="review-fields">
-        {hasData && <div><dt>随交易发送</dt><dd><strong className="review-amount">{amount} {unit}</strong><small>网络费另计</small></dd></div>}
-        {!hasData && <div><dt>收款地址</dt><dd><CopyValue value={tx.to} label="收款地址" /></dd></div>}
-        <div><dt>网络</dt><dd>{networkLabel(tx.chainId)}<div ref={setNetworkField} /></dd></div>
-        <div><dt>钱包</dt><dd><bdi>{review.wallet.name}</bdi></dd></div>
-        <div><dt>发送地址</dt><dd><CopyValue value={tx.from} label="发送地址" /><div ref={setSenderField} /></dd></div>
-        {hasData && <div><dt>目标地址</dt><dd><CopyValue value={tx.to} label="目标地址" /></dd></div>}
+        {hasData && <div><dt>{t("随交易发送")}</dt><dd><strong className="review-amount">{amount} {unit}</strong><small>{t("网络费另计")}</small></dd></div>}
+        {!hasData && <div><dt>{t("收款地址")}</dt><dd><CopyValue value={tx.to} label={t("收款地址")} /></dd></div>}
+        <div><dt>{t("网络")}</dt><dd>{networkLabel(tx.chainId)}<div ref={setNetworkField} /></dd></div>
+        <div><dt>{t("钱包")}</dt><dd><bdi>{review.wallet.name}</bdi></dd></div>
+        <div><dt>{t("发送地址")}</dt><dd><CopyValue value={tx.from} label={t("发送地址")} /><div ref={setSenderField} /></dd></div>
+        {hasData && <div><dt>{t("目标地址")}</dt><dd><CopyValue value={tx.to} label={t("目标地址")} /></dd></div>}
       </dl>
       {blocker && pending && <WalletOperationNotice operation={blocker} />}
       {execution && !localSend && !review.handedOffAt && <ExecutionNotice execution={execution} pending={pending} blocked={!!blocker} />}
@@ -107,31 +108,31 @@ function ReviewDetails({ review, execution, blocker, canSend, discovery, rejectA
         <TransactionWallet key={execution?.recoveredId} discovery={discovery} review={review} execution={blocker ? undefined : execution}
           onMismatch={onMismatch} actionBar={canSend && pending ? actionBar : null} networkField={pending ? networkField : null} senderField={pending ? senderField : null} />
       </div>}
-      <details><summary>交易详情</summary>
+      <details><summary>{t("交易详情")}</summary>
         <dl className="review-fields technical-fields">
-          {network && <div><dt>精确原生币金额</dt><dd>{units} 最小单位</dd></div>}
-          <Fee label="Gas 上限 · gas" value={tx.gas} unit="gas" />
+          {network && <div><dt>{t("精确原生币金额")}</dt><dd>{units}{t(" 最小单位")}</dd></div>}
+          <Fee label={t("Gas 上限 · gas")} value={tx.gas} unit="gas" />
           {tx.maxFeePerGas === undefined
-            ? <Fee label={tx.gasPrice === undefined ? '费率' : 'Gas 单价 · gasPrice'} value={tx.gasPrice} unit="最小单位 / gas" />
-            : <><Fee label="最高费率 · maxFeePerGas" value={tx.maxFeePerGas} unit="最小单位 / gas" />
-              <Fee label="最高优先费 · maxPriorityFeePerGas" value={tx.maxPriorityFeePerGas} unit="最小单位 / gas" /></>}
-          <div className="raw-data"><dt>原始 data · {(tx.data.length - 2) / 2} 字节{hasData && ' · 未解码'}</dt>
-            <dd><CopyValue value={tx.data} label="完整 data" /></dd></div>
-          {review.wallet.rdns && <div><dt>钱包标识</dt><dd>{review.wallet.rdns}</dd></div>}
-          <div><dt>审批截止时间</dt><dd><time dateTime={review.expiresAt}>{new Date(review.expiresAt).toLocaleString()}</time></dd></div>
-          <div><dt>请求 ID</dt><dd><code>{review.id}</code></dd></div>
+            ? <Fee label={tx.gasPrice === undefined ? t("费率") : t("Gas 单价 · gasPrice")} value={tx.gasPrice} unit={t("最小单位 / gas")} />
+            : <><Fee label={t("最高费率 · maxFeePerGas")} value={tx.maxFeePerGas} unit={t("最小单位 / gas")} />
+              <Fee label={t("最高优先费 · maxPriorityFeePerGas")} value={tx.maxPriorityFeePerGas} unit={t("最小单位 / gas")} /></>}
+          <div className="raw-data"><dt>{t("原始 data · ")}{(tx.data.length - 2) / 2}{t(" 字节")}{hasData && t(" · 未解码")}</dt>
+            <dd><CopyValue value={tx.data} label={t("完整 data")} /></dd></div>
+          {review.wallet.rdns && <div><dt>{t("钱包标识")}</dt><dd>{review.wallet.rdns}</dd></div>}
+          <div><dt>{t("审批截止时间")}</dt><dd><time dateTime={review.expiresAt}>{new Date(review.expiresAt).toLocaleString(document.documentElement.lang)}</time></dd></div>
+          <div><dt>{t("请求 ID")}</dt><dd><code>{review.id}</code></dd></div>
         </dl>
       </details>
       {!localSend && <>
-        {review.txHash && <div>交易 hash <CopyValue value={review.txHash} label="交易 hash" /></div>}
-        {review.state === 'uncertain' && <p>暂未确认是否已广播。可在原链接查看后续钱包结果。</p>}
-        {review.state === 'awaiting_wallet' && <p>请保留原交易标签页，在钱包中核对交易并确认或拒绝。</p>}
+        {review.txHash && <div>{t("交易 hash ")}<CopyValue value={review.txHash} label={t("交易 hash")} /></div>}
+        {review.state === 'uncertain' && <p>{t("暂未确认是否已广播。可在原链接查看后续钱包结果。")}</p>}
+        {review.state === 'awaiting_wallet' && <p>{t("请保留原交易标签页，在钱包中核对交易并确认或拒绝。")}</p>}
         {canSend && review.state === 'uncertain' && review.handedOffAt && execution?.progress?.phase === 'interrupted_calling' && <>
-          <p>请先处理原钱包弹窗，再解除占用。原钱包仍可回报这笔交易的结果。</p>
-          <button type="button" disabled={execution.recovering} onClick={execution.acknowledge}>已处理钱包弹窗，解除占用</button>
+          <p>{t("请先处理原钱包弹窗，再解除占用。原钱包仍可回报这笔交易的结果。")}</p>
+          <button type="button" disabled={execution.recovering} onClick={execution.acknowledge}>{t("已处理钱包弹窗，解除占用")}</button>
           {execution.message && <p aria-live="polite">{execution.message}</p>}
         </>}
-        {review.state === 'sent' && <p>钱包已返回交易 hash，可在目标网络查询链上执行结果。</p>}
+        {review.state === 'sent' && <p>{t("钱包已返回交易 hash，可在目标网络查询链上执行结果。")}</p>}
       </>}
     </div>
     {localSend && <WalletSendStatus wallet={review.wallet} execution={execution} state={receipt?.state ?? review.state} txHash={receipt?.txHash ?? review.txHash} />}
@@ -145,18 +146,18 @@ function ExecutionNotice({ execution, pending, blocked }: { execution: ReviewExe
   if (progress?.recoverFromId) {
     const popup = progress.phase === 'interrupted_calling';
     if (!pending && !popup) return null;
-    return <section aria-label="恢复交易审阅">
-      <p>{popup ? '原钱包操作已中断。请先处理原钱包弹窗，再继续。' : '原交易页已中断，可在本页继续核对。'}</p>
+    return <section aria-label={t("恢复交易审阅")}>
+      <p>{popup ? t("原钱包操作已中断。请先处理原钱包弹窗，再继续。") : t("原交易页已中断，可在本页继续核对。")}</p>
       <button type="button" disabled={execution.recovering || (pending && blocked)} onClick={execution.recover}>
-        {popup ? (pending ? '已处理钱包弹窗，继续审阅' : '已处理钱包弹窗，解除占用') : '继续审阅'}
+        {popup ? (pending ? t("已处理钱包弹窗，继续审阅") : t("已处理钱包弹窗，解除占用")) : t("继续审阅")}
       </button>
     </section>;
   }
   if (!pending) return null;
-  let hint = message || (!progress ? '正在核对审阅进度…' : '');
-  if (busy) hint = '正在处理钱包操作…';
-  else if (!owned && (progress?.phase === 'ready' || progress?.phase === 'calling')) hint = '此交易正在其他页面审阅，请在原页面操作钱包。';
-  else if (owned && !hint) hint = '本页正在审阅交易。';
+  let hint = message || (!progress ? t("正在核对审阅进度…") : '');
+  if (busy) hint = t("正在处理钱包操作…");
+  else if (!owned && (progress?.phase === 'ready' || progress?.phase === 'calling')) hint = t("此交易正在其他页面审阅，请在原页面操作钱包。");
+  else if (owned && !hint) hint = t("本页正在审阅交易。");
   return hint ? <p aria-live="polite">{hint}</p> : null;
 }
 
@@ -194,6 +195,7 @@ export function TransactionPage({ id, grant, approval, canReject, canCoordinate,
       try {
         const next = await readTransaction(id, approval);
         if (!live) return;
+        setPageLanguage(next.uiLanguage);
         setReview(next);
         setReconnecting(false);
         setError('');
@@ -231,8 +233,8 @@ export function TransactionPage({ id, grant, approval, canReject, canCoordinate,
   const state = receipt?.state ?? review?.state;
   const completion = (state === 'sent' || state === 'rejected') && !execution.busy &&
     execution.progress?.phase !== 'interrupted_calling' && !hasPendingWalletReport(id) && <ApprovalCompletion />;
-  if (!receipt && (reconnecting || statusUnavailable)) return <main>{report}<p role="status">正在重新连接…</p></main>;
-  if (approval && !receipt && !error && !review) return <main>{report}<p role="status">正在读取交易…</p></main>;
+  if (!receipt && (reconnecting || statusUnavailable)) return <main>{report}<p role="status">{t("正在重新连接…")}</p></main>;
+  if (approval && !receipt && !error && !review) return <main>{report}<p role="status">{t("正在读取交易…")}</p></main>;
   if (approval && !receipt && !execution.sending && review?.state === 'pending' && wallets.length === 0) {
     return <main>{report}<WalletBrowserGuide discovery={discovery} proof={approval.proof} /></main>;
   }
@@ -241,21 +243,21 @@ export function TransactionPage({ id, grant, approval, canReject, canCoordinate,
     <header><a className="review-brand" href={approval ? undefined : '/'}><span className="brand-mark" aria-hidden="true">W</span>Wallet Bridge</a>
       {!approval && wallets.length === 0 && <OpenInBrowser />}
     </header>
-    {rejectUnconfirmed && review?.state === 'pending' && <p role="status">请求仍待审批，可以再次{cancel ? '取消' : '拒绝'}。</p>}
-    {receipt && !(review && execution.walletCall) ? <section aria-label="交易结果">
-      <h2 role="status">{requestStates[receipt.state]}</h2>
+    {rejectUnconfirmed && review?.state === 'pending' && <p role="status">{cancel ? t("请求仍待审批，可以再次取消。") : t("请求仍待审批，可以再次拒绝。")}</p>}
+    {receipt && !(review && execution.walletCall) ? <section aria-label={t("交易结果")}>
+      <h2 role="status">{t(requestStates[receipt.state])}</h2>
       {receipt.state === 'awaiting_wallet' && <p>{execution.sendInterrupted ?
-        '钱包调用已中断。请先处理原钱包弹窗，再解除占用。' : '请保留此标签页，在钱包中核对交易并确认或拒绝。'}</p>}
+        t("钱包调用已中断。请先处理原钱包弹窗，再解除占用。") : t("请保留此标签页，在钱包中核对交易并确认或拒绝。")}</p>}
       {receipt.state === 'awaiting_wallet' && execution.sendInterrupted && <button disabled={execution.recovering}
-        onClick={execution.acknowledge}>已处理钱包弹窗，解除占用</button>}
+        onClick={execution.acknowledge}>{t("已处理钱包弹窗，解除占用")}</button>}
       {receipt.state === 'awaiting_wallet' && execution.message && <p aria-live="polite">{execution.message}</p>}
-      {receipt.state === 'uncertain' && <p>交易可能已广播，请回到发起方按原请求 ID 查询。</p>}
-      <dl><div><dt>请求 ID</dt><dd><code>{id}</code></dd></div>
-        {receipt.txHash && <div><dt>交易 hash</dt><dd><CopyValue value={receipt.txHash} label="交易 hash" /></dd></div>}</dl>
+      {receipt.state === 'uncertain' && <p>{t("交易可能已广播，请回到发起方按原请求 ID 查询。")}</p>}
+      <dl><div><dt>{t("请求 ID")}</dt><dd><code>{id}</code></dd></div>
+        {receipt.txHash && <div><dt>{t("交易 hash")}</dt><dd><CopyValue value={receipt.txHash} label={t("交易 hash")} /></dd></div>}</dl>
       {completion}
     </section> : error ? <p role="alert">{error}</p> : review ? <ReviewDetails discovery={discovery} review={review} receipt={receipt} completion={completion} execution={watch || execution.walletCall ? execution : undefined} blocker={blocker} canSend={canReject && canCoordinate}
       onMismatch={setWalletMismatch} rejectAction={canReject && !execution.sending && <button type="button" className="secondary"
-        aria-label={cancel ? '取消这笔交易' : '拒绝这笔交易'} disabled={rejecting} onClick={reject}>{cancel ? '取消' : '拒绝'}</button>} /> :
-      <p role="status">{rejectUnconfirmed ? '正在核对操作结果…' : '正在读取交易…'}</p>}
+        aria-label={cancel ? t("取消这笔交易") : t("拒绝这笔交易")} disabled={rejecting} onClick={reject}>{cancel ? t("取消") : t("拒绝")}</button>} /> :
+      <p role="status">{rejectUnconfirmed ? t("正在核对操作结果…") : t("正在读取交易…")}</p>}
   </main>;
 }

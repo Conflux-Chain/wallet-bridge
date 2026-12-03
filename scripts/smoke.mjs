@@ -105,6 +105,11 @@ try {
     assert.match(createTx.description, /still-valid quote.*same transaction/);
     assert.match(createTx.description, /missing, stale.*still offer review/);
     assert.match(createTx.description, /known zeros.*intended test amount/);
+    assert.match(init.instructions, /Korean prompt gets a Korean chat card and English intent/);
+    for (const tool of [create, createTx]) {
+      assert.match(tool.inputSchema.properties.uiLanguage.description, /zh for a Chinese request and en for all other languages/);
+      assert.match(tool.inputSchema.properties.intent.description, /in the approval page language/);
+    }
     const txSchema = createTx.inputSchema;
     assert.deepEqual([...txSchema.required].sort(), ['requestId', 'sessionId', 'transaction']);
     assert.deepEqual([...txSchema.properties.transaction.required].sort(), ['chainId', 'from', 'to']);

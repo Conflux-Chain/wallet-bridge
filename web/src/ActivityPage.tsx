@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { useEffect, useRef, useState } from 'react';
 import { browserRequest, type BrowserStatus } from './api/browser';
 import { requestStates } from './requestStates';
@@ -48,9 +49,9 @@ export function ActivityPage({ status, after, onUnauthorized }: {
       if (!mounted.current) return;
       if (response.status === 401) { onUnauthorized(); return; }
       if (!response.ok) throw new Error();
-      setNotice('已从活动列表移除，仍可按原请求 ID 查询。');
+      setNotice(t("已从活动列表移除，仍可按原请求 ID 查询。"));
     } catch {
-      if (mounted.current) setNotice('暂时无法确认移除结果，请核对刷新后的列表。');
+      if (mounted.current) setNotice(t("暂时无法确认移除结果，请核对刷新后的列表。"));
     } finally {
       if (mounted.current) {
         setRefresh(value => value + 1);
@@ -83,36 +84,36 @@ export function ActivityPage({ status, after, onUnauthorized }: {
   }, [status, after, onUnauthorized, refresh]);
 
   return <main className="activity-page">
-    <a href="/">返回管理首页</a>
-    <h1>活动记录</h1>
-    <section aria-label="请求活动">
+    <a href="/">{t("返回管理首页")}</a>
+    <h1>{t("活动记录")}</h1>
+    <section aria-label={t("请求活动")}>
       <div className="activity-heading">
-        <h2>{after === null ? '最近活动' : '更早的活动'}</h2>
-        <button type="button" className="secondary" onClick={() => setRefresh(value => value + 1)}>刷新记录</button>
+        <h2>{after === null ? t("最近活动") : t("更早的活动")}</h2>
+        <button type="button" className="secondary" onClick={() => setRefresh(value => value + 1)}>{t("刷新记录")}</button>
       </div>
-      {data === 'loading' && <p role="status">正在读取活动记录…</p>}
-      {data === 'error' && <p role="alert">暂时无法读取活动记录。请点击「刷新记录」重试。</p>}
+      {data === 'loading' && <p role="status">{t("正在读取活动记录…")}</p>}
+      {data === 'error' && <p role="alert">{t("暂时无法读取活动记录。请点击「刷新记录」重试。")}</p>}
       {notice && <p role="status">{notice}</p>}
-      {typeof data === 'object' && (data.activities.length === 0 ? <p>此页没有活动记录。</p> : <ol>
+      {typeof data === 'object' && (data.activities.length === 0 ? <p>{t("此页没有活动记录。")}</p> : <ol>
         {data.activities.map(row => {
           return <li key={row.kind + row.id}>
             <div className="activity-heading">
-              <a href={`/?${row.kind}=${row.id}`}>{row.kind === 'connection' ? '连接' : '交易'} · <bdi>{row.clientName}</bdi></a>
-              <strong className={'activity-state ' + row.state}>{requestStates[row.state]}</strong>
+              <a href={`/?${row.kind}=${row.id}`}>{row.kind === 'connection' ? t("连接") : t("交易")} · <bdi>{row.clientName}</bdi></a>
+              <strong className={'activity-state ' + row.state}>{t(requestStates[row.state])}</strong>
             </div>
-            <p><time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString()}</time>{' · '}{networkLabel(row.chainId)}</p>
-            <div>请求 ID <code>{row.id}</code></div>
+            <p><time dateTime={row.createdAt}>{new Date(row.createdAt).toLocaleString(document.documentElement.lang)}</time>{' · '}{networkLabel(row.chainId)}</p>
+            <div>{t("请求 ID ")}<code>{row.id}</code></div>
             {row.sessionId && <div>Session ID <code>{row.sessionId}</code></div>}
-            {row.txHash && <div>交易哈希 <code>{row.txHash}</code></div>}
+            {row.txHash && <div>{t("交易哈希 ")}<code>{row.txHash}</code></div>}
             {row.removable === true && status.info.capabilities.includes('browser.activity.remove') &&
-              <button type="button" className="secondary" disabled={removing} onClick={() => void remove(row)}>从活动列表移除</button>}
+              <button type="button" className="secondary" disabled={removing} onClick={() => void remove(row)}>{t("从活动列表移除")}</button>}
           </li>;
         })}
       </ol>)}
-      <nav aria-label="活动记录分页">
-        {after !== null && <a href="/?view=activity">返回最新记录</a>}
+      <nav aria-label={t("活动记录分页")}>
+        {after !== null && <a href="/?view=activity">{t("返回最新记录")}</a>}
         {typeof data === 'object' && data.nextAfter &&
-          <a href={'/?view=activity&after=' + encodeURIComponent(data.nextAfter)}>查看更早记录</a>}
+          <a href={'/?view=activity&after=' + encodeURIComponent(data.nextAfter)}>{t("查看更早记录")}</a>}
       </nav>
     </section>
   </main>;

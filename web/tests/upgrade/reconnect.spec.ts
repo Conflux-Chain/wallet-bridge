@@ -28,7 +28,7 @@ test('an open review and old clients recover one late wallet hash across an upgr
   }, async (_init, request) => {
     const mcpGet = async () => (await request('tools/call', { name: 'get_transaction', arguments: { requestId: receipt.id } })).structuredContent;
     expect(await mcpGet()).toMatchObject({ ...identity, state: 'pending' });
-    await page.getByRole('button', { name: '前往钱包确认' }).click();
+    await page.getByRole('button', { name: 'Confirm in wallet' }).click();
     const sends = () => page.evaluate(() => window.reviewWallet.sends.length);
     await expect.poll(sends).toBe(1);
     expect(await mcpGet()).toMatchObject({ ...identity, state: 'awaiting_wallet' });
@@ -39,7 +39,7 @@ test('an open review and old clients recover one late wallet hash across an upgr
     expect(await mcpGet()).toMatchObject({ ...identity, state: 'uncertain' });
     const recovery = await context.newPage();
     await recovery.goto(managementURL);
-    const release = recovery.getByRole('button', { name: '已处理钱包弹窗，解除占用' });
+    const release = recovery.getByRole('button', { name: 'I handled the wallet prompt – release the wallet' });
     await release.click();
     await expect(release).toHaveCount(0);
     await recovery.close();
@@ -57,7 +57,7 @@ test('an open review and old clients recover one late wallet hash across an upgr
     await page.bringToFront();
     const status = page.waitForResponse(r => r.url().endsWith('/api/v1/status') && r.ok());
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-    const recheck = page.getByRole('button', { name: '重新检查', exact: true });
+    const recheck = page.getByRole('button', { name: 'Check again', exact: true });
     if (await recheck.isVisible()) await recheck.click();
     expect((await (await status).json()).info.version).toBe(switched.latest);
     const hash = '0x' + '93'.repeat(32);
@@ -66,7 +66,7 @@ test('an open review and old clients recover one late wallet hash across an upgr
     const sent = { ...identity, state: 'sent', txHash: hash };
     expect(await cliGet()).toMatchObject(sent);
     expect(await mcpGet()).toMatchObject(sent);
-    await page.getByText('交易详情', { exact: true }).click();
+    await page.getByText('Transaction details', { exact: true }).click();
     await expect(page.getByText(receipt.id, { exact: true })).toBeVisible();
     expect(await sends()).toBe(1);
   });

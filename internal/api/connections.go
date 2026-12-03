@@ -85,7 +85,7 @@ func (h *handler) createConnection(w http.ResponseWriter, r *http.Request) {
 	}
 	defer h.admission.RUnlock()
 	result, err := h.config.Connections.Create(r.Context(), app.ConnectionInput{
-		ID: input.ID, ClientName: input.ClientName, Intent: input.Intent, ChainID: chain, ChainName: input.ChainName,
+		ID: input.ID, ClientName: input.ClientName, Intent: input.Intent, UILanguage: pageLanguage(input.UILanguage), ChainID: chain, ChainName: input.ChainName,
 	})
 	if err != nil {
 		connectionFailure(w, err)

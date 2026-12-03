@@ -19,7 +19,7 @@ const (
 	transactionPageCapability = "browser.approval-link.transaction-page"
 )
 
-func (c *Client) EnsureApprovalPage(ctx context.Context, kind string) error {
+func (c *Client) EnsureApprovalPage(ctx context.Context, kind string, localized bool) error {
 	status, err := c.Ensure(ctx)
 	if err != nil {
 		return err
@@ -27,6 +27,9 @@ func (c *Client) EnsureApprovalPage(ctx context.Context, kind string) error {
 	if status.Info == nil || !slices.Contains(status.Info.Capabilities, approvalCapability) ||
 		!slices.Contains(status.Info.Capabilities, "browser.approval-link."+kind+"-page") {
 		return &Error{Code: "incompatible_service", Message: "Use a matching Wallet Bridge service with single-request approval pages"}
+	}
+	if localized && !slices.Contains(status.Info.Capabilities, "browser.request-language") {
+		return &Error{Code: "incompatible_service", Message: "Use a matching Wallet Bridge service with bilingual approval pages"}
 	}
 	return nil
 }
@@ -59,7 +62,7 @@ func (c *Client) ApprovalLink(ctx context.Context, kind, id, expiresAt string) (
 	deadline, err := time.Parse(time.RFC3339Nano, expiresAt)
 	prefix := api.Origin + "/?" + kind + "=" + id + "#approval=" + strconv.FormatInt(deadline.UnixMilli(), 10) + "."
 	if err != nil || json.Unmarshal(data, &link) != nil || link.ExpiresAt != expiresAt ||
-		!strings.HasPrefix(link.URL, prefix) || !validHex(strings.TrimPrefix(link.URL, prefix), 32) {
+		!strings.HasPrefix(link.URL, prefix) || !validHex(strings.TrimSuffix(strings.TrimPrefix(link.URL, prefix), "&lang=zh"), 32) {
 		return "", &Error{Code: "request_failed", Message: "The approval link does not match the original request and deadline"}
 	}
 	if !time.Now().Before(deadline) {

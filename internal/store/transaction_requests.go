@@ -11,7 +11,7 @@ import (
 	"github.com/Conflux-Chain/wallet-bridge/internal/app"
 )
 
-const transactionSelect = `SELECT id, session_id, client_name, intent, from_address, to_address,
+const transactionSelect = `SELECT id, session_id, client_name, intent, ui_language, from_address, to_address,
 chain_id, value, data, gas, gas_price, max_fee_per_gas, max_priority_fee_per_gas, created_at, expires_at, state, finished_at, handed_off_at, tx_hash
 FROM transaction_status`
 
@@ -132,7 +132,7 @@ func scanTransactionRequest(row *sql.Row) (app.TransactionRequest, error) {
 	payload := &req.Transaction
 	var created, expires int64
 	var finished, handedOff sql.NullInt64
-	err := row.Scan(&req.ID, &req.SessionID, &req.ClientName, &req.Intent, &payload.From, &payload.To, &payload.ChainID,
+	err := row.Scan(&req.ID, &req.SessionID, &req.ClientName, &req.Intent, &req.UILanguage, &payload.From, &payload.To, &payload.ChainID,
 		&payload.Value, &payload.Data, &payload.Gas, &payload.GasPrice, &payload.MaxFeePerGas, &payload.MaxPriorityFeePerGas,
 		&created, &expires, &req.State, &finished, &handedOff, &req.TxHash)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -196,13 +196,13 @@ func (s *Store) CreateTransactionRequest(ctx context.Context, input app.Transact
 	}
 	created := time.UnixMilli(now.UnixMilli()).UTC()
 	req := app.TransactionRequest{
-		ID: input.ID, SessionID: session.ID, ClientName: input.ClientName, Intent: input.Intent,
+		ID: input.ID, SessionID: session.ID, ClientName: input.ClientName, Intent: input.Intent, UILanguage: input.UILanguage,
 		Transaction: payload, CreatedAt: created, ExpiresAt: created.Add(app.TransactionRequestLifetime), State: app.TransactionPending,
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO transaction_requests
-(id, session_id, client_name, intent, from_address, to_address, chain_id, value, data, gas, gas_price,
-max_fee_per_gas, max_priority_fee_per_gas, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		req.ID, req.SessionID, req.ClientName, req.Intent, payload.From, payload.To, payload.ChainID,
+(id, session_id, client_name, intent, ui_language, from_address, to_address, chain_id, value, data, gas, gas_price,
+max_fee_per_gas, max_priority_fee_per_gas, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		req.ID, req.SessionID, req.ClientName, req.Intent, req.UILanguage, payload.From, payload.To, payload.ChainID,
 		payload.Value, payload.Data, payload.Gas, payload.GasPrice, payload.MaxFeePerGas, payload.MaxPriorityFeePerGas,
 		req.CreatedAt.UnixMilli(), req.ExpiresAt.UnixMilli())
 	if err != nil {
@@ -215,7 +215,7 @@ max_fee_per_gas, max_priority_fee_per_gas, created_at, expires_at) VALUES (?, ?,
 }
 
 func sameTransactionRequest(original app.TransactionRequest, input app.TransactionRequestInput) bool {
-	if original.SessionID != input.SessionID || original.ClientName != input.ClientName || original.Intent != input.Intent {
+	if original.SessionID != input.SessionID || original.ClientName != input.ClientName || original.Intent != input.Intent || original.UILanguage != input.UILanguage {
 		return false
 	}
 	stored := original.Transaction

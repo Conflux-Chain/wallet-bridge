@@ -22,9 +22,10 @@ type approvalLookup struct {
 
 type createConnectionInput struct {
 	requestLookup
-	ChainID   string `json:"chainId" jsonschema:"Target EVM chain ID as a decimal or 0x hexadecimal string."`
-	ChainName string `json:"chainName,omitempty" jsonschema:"Optional display name for the target network."`
-	Intent    string `json:"intent,omitempty" jsonschema:"Optional explanation of why the connection is requested."`
+	ChainID    string `json:"chainId" jsonschema:"Target EVM chain ID as a decimal or 0x hexadecimal string."`
+	ChainName  string `json:"chainName,omitempty" jsonschema:"Optional display name for the target network."`
+	UILanguage string `json:"uiLanguage,omitempty" jsonschema:"Approval page language. Use zh for a Chinese request and en for all other languages."`
+	Intent     string `json:"intent,omitempty" jsonschema:"Optional user-stated purpose of the connection in the approval page language."`
 }
 
 type connectionResult struct {
@@ -50,11 +51,11 @@ func (t walletTools) create(ctx context.Context, req *sdk.CallToolRequest, in cr
 	if err != nil {
 		return nil, connectionResult{}, err
 	}
-	if err := c.EnsureApprovalPage(ctx, "connection"); err != nil {
+	if err := c.EnsureApprovalPage(ctx, "connection", in.UILanguage != ""); err != nil {
 		return nil, connectionResult{}, err
 	}
 	r, err := c.CreateConnection(ctx, api.ConnectionCreateRequest{
-		ID: in.RequestID, ClientName: name, ChainID: in.ChainID, Intent: in.Intent, ChainName: in.ChainName,
+		ID: in.RequestID, ClientName: name, ChainID: in.ChainID, Intent: in.Intent, UILanguage: in.UILanguage, ChainName: in.ChainName,
 	})
 	return connectionReceipt(ctx, c, r, err, false)
 }

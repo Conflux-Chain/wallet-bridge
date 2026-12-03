@@ -14,7 +14,8 @@ import (
 type transactionInput[T any] struct {
 	requestLookup
 	sessionLookup
-	Intent      string `json:"intent,omitempty" jsonschema:"Optional user-stated purpose. Omit when unknown. Do not infer the effects of unrecognized calldata."`
+	UILanguage  string `json:"uiLanguage,omitempty" jsonschema:"Approval page language. Use zh for a Chinese request and en for all other languages."`
+	Intent      string `json:"intent,omitempty" jsonschema:"Optional user-stated purpose in the approval page language. Omit when unknown. Do not infer the effects of unrecognized calldata."`
 	Transaction T      `json:"transaction" jsonschema:"Raw EVM fields. Quantities use decimal or 0x hexadecimal strings in smallest units. Omit fees for wallet estimation, or supply gasPrice or both EIP-1559 fee fields. Nonce, explicit type and contract deployment are unsupported."`
 }
 
@@ -55,11 +56,11 @@ func (t walletTools) createTransaction(ctx context.Context, req *sdk.CallToolReq
 	if err != nil {
 		return nil, transactionResult{}, err
 	}
-	if err := c.EnsureApprovalPage(ctx, "transaction"); err != nil {
+	if err := c.EnsureApprovalPage(ctx, "transaction", in.UILanguage != ""); err != nil {
 		return nil, transactionResult{}, err
 	}
 	r, err := c.CreateTransaction(ctx, api.TransactionCreateRequest{
-		ID: in.RequestID, SessionID: in.SessionID, ClientName: name, Intent: in.Intent, Transaction: in.Transaction,
+		ID: in.RequestID, SessionID: in.SessionID, ClientName: name, Intent: in.Intent, UILanguage: in.UILanguage, Transaction: in.Transaction,
 	})
 	return transactionReceipt(ctx, c, r, err, false)
 }

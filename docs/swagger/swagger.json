@@ -7,7 +7,7 @@
         "description": "Local service access, browser authorization, client connection/Session and transaction lifecycle, browser execution coordination, wallet handoff and connection consent.",
         "title": "Wallet Bridge Local API",
         "contact": {},
-        "version": "1.24"
+        "version": "1.25"
     },
     "host": "127.0.0.1:18765",
     "basePath": "/api/v1",
@@ -3680,7 +3680,7 @@
                 },
                 "minor": {
                     "type": "integer",
-                    "example": 24
+                    "example": 25
                 }
             }
         },
@@ -3918,6 +3918,9 @@
                 "txHash": {
                     "type": "string"
                 },
+                "uiLanguage": {
+                    "type": "string"
+                },
                 "wallet": {
                     "$ref": "#/definitions/api.WalletResponse"
                 }
@@ -3999,6 +4002,9 @@
                     "type": "string"
                 },
                 "intent": {
+                    "type": "string"
+                },
+                "uiLanguage": {
                     "type": "string"
                 }
             }
@@ -4100,6 +4106,9 @@
                         "canceled",
                         "expired"
                     ]
+                },
+                "uiLanguage": {
+                    "type": "string"
                 },
                 "walletBusy": {
                     "description": "Present on scoped browser reads when another request occupies the wallet.",
@@ -4352,6 +4361,9 @@
                 },
                 "transaction": {
                     "type": "object"
+                },
+                "uiLanguage": {
+                    "type": "string"
                 }
             }
         },
@@ -4442,6 +4454,9 @@
                     "$ref": "#/definitions/api.TransactionPayload"
                 },
                 "txHash": {
+                    "type": "string"
+                },
+                "uiLanguage": {
                     "type": "string"
                 }
             }

@@ -57,9 +57,9 @@ test('empty discovery explains extension access without calling the service', as
   page.on('request', (request) => { if (request.url().includes('/api/v1/')) requests.push(request.url()); });
   await install(page);
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: '选择浏览器钱包' })).toBeVisible();
-  await expect(page.getByText(/尚未发现钱包/)).toBeVisible();
-  await page.getByRole('button', { name: '重新检测钱包' }).click();
+  await expect(page.getByRole('heading', { name: 'Choose a browser wallet' })).toBeVisible();
+  await expect(page.getByText(/No wallet detected/)).toBeVisible();
+  await page.getByRole('button', { name: 'Detect wallets again' }).click();
   await expect(page.getByRole('radio')).toHaveCount(0);
   expect(requests).toEqual([]);
   expect(await page.evaluate(() => window.walletTest.calls)).toEqual([]);
@@ -76,10 +76,10 @@ test('synchronous announcements deduplicate through StrictMode and require expli
   await expect(page.locator('input:checked')).toHaveCount(0);
   const fluent = page.getByRole('radio', { name: /Fluent/ });
   await fluent.check();
-  await page.getByRole('button', { name: '重新检测钱包' }).click();
+  await page.getByRole('button', { name: 'Detect wallets again' }).click();
   await expect(page.getByRole('radio')).toHaveCount(3);
   await expect(fluent).toBeChecked();
-  await expect(page.getByText('当前选择：Fluent', { exact: true })).toBeVisible();
+  await expect(page.getByText('Selected: Fluent', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.walletTest.calls)).toEqual([]);
   await page.reload();
   await expect(page.getByRole('radio')).toHaveCount(3);
@@ -95,7 +95,7 @@ test('late announcements and a replaced legacy entry do not change the selection
     window.walletTest.add({ key: 'legacy', name: 'Legacy', silent: true, legacy: true });
   });
   await expect(page.getByRole('radio', { name: /Late Wallet/ })).toBeVisible();
-  await page.getByRole('button', { name: '重新检测钱包' }).click();
+  await page.getByRole('button', { name: 'Detect wallets again' }).click();
   await expect(page.getByRole('radio')).toHaveCount(3);
   await expect(page.getByRole('radio', { name: /First Wallet/ })).toBeChecked();
   expect(await page.evaluate(() => window.walletTest.calls)).toEqual([]);
@@ -104,7 +104,7 @@ test('late announcements and a replaced legacy entry do not change the selection
 test('a legacy provider upgrades in place when its standard announcement arrives', async ({ page }) => {
   await install(page, [{ key: 'legacy', name: 'Fluent', silent: true, legacy: true }]);
   await page.goto('/');
-  await page.getByRole('radio', { name: /兼容入口/ }).check();
+  await page.getByRole('radio', { name: /legacy/ }).check();
   await page.evaluate(() => window.walletTest.announce('legacy'));
   await expect(page.getByRole('radio')).toHaveCount(1);
   await expect(page.getByRole('radio', { name: /Fluent/ })).toBeChecked();
@@ -118,10 +118,10 @@ test('colliding UUIDs and rdns retain separate providers without replacing a sel
   await page.getByRole('radio', { name: /Wallet One/ }).check();
   await page.evaluate((uuid) => window.walletTest.add({ key: 'two', name: 'Wallet Two', uuid, rdns: 'org.example.same' }), uuid);
   await expect(page.getByRole('radio')).toHaveCount(2);
-  await expect(page.getByText('此钱包的标识与其他钱包重复，请核对名称与来源。', { exact: true })).toHaveCount(2);
+  await expect(page.getByText('This wallet shares an identifier with another wallet. Check its name and source.', { exact: true })).toHaveCount(2);
   await expect(page.getByRole('radio', { name: /Wallet One/ })).toBeChecked();
   await page.getByRole('radio', { name: /Wallet Two/ }).check();
-  await page.getByRole('button', { name: '重新检测钱包' }).click();
+  await page.getByRole('button', { name: 'Detect wallets again' }).click();
   await expect(page.getByRole('radio', { name: /Wallet Two/ })).toBeChecked();
   expect(await page.evaluate(() => window.walletTest.calls)).toEqual([]);
 });
@@ -140,7 +140,7 @@ test('malformed events and throwing extension properties do not break valid disc
     Object.defineProperty(window, 'ethereum', { configurable: true, get() { throw new Error('bad legacy getter'); } });
     window.walletTest.add({ key: 'bad', name: 'Invalid UUID', uuid: 'not-uuid-v4' });
   });
-  await page.getByRole('button', { name: '重新检测钱包' }).click();
+  await page.getByRole('button', { name: 'Detect wallets again' }).click();
   await expect(page.getByRole('radio')).toHaveCount(0);
   await page.evaluate(() => window.walletTest.add({ key: 'valid', name: 'Valid Wallet' }));
   await expect(page.getByRole('radio', { name: /Valid Wallet/ })).toBeVisible();
