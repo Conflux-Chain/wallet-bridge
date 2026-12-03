@@ -7,8 +7,10 @@
 | 16 | 同意连接前主动核对本站网络与授权账户 | [#127](https://github.com/Conflux-Chain/wallet-bridge/pull/127) 已通过用户本地验收。[已确认方案](design.md#第-16-项--同意连接前的钱包变化) |
 | 14 | 连接操作卡片底部左拒绝、右连接 | 用户已验收布局，[#135](https://github.com/Conflux-Chain/wallet-bridge/pull/135) 已合并。Windows Chromium 模拟钱包通过 18 项连接回归，在 1280 和 320 像素宽度验证了选择钱包前后的同排顺序。 |
 | 15 | 新连接选择已授权地址或向钱包申请其他账户 | 用户已复验首次连接、单账户对齐和多账户整行选择。[#136](https://github.com/Conflux-Chain/wallet-bridge/pull/136) 已合并。Windows Chromium 模拟钱包覆盖了 A、B、C 的独立绑定、授权变化及旧交易切回 A。 |
-| 17 | 等待钱包签名时的提示 | [一句等待提示](design.md#第-17-项--等待钱包签名)已实现，待用户验收。Windows Chromium 模拟钱包已核对单笔审批页和管理页的摘要、动态与静态圆环、拒绝、中断及迟到哈希。 |
-| 18 | 对照主流 DApp 评审上述流程 | 设计准则与测试要求已随 [#125](https://github.com/Conflux-Chain/wallet-bridge/pull/125) 归档 |
+| 17 | 等待钱包签名时的提示 | 用户已验收模拟 Fluent 的实际页面动图，[#137](https://github.com/Conflux-Chain/wallet-bridge/pull/137) 已合并。Windows Chromium 模拟钱包覆盖摘要、动态与静态圆环、拒绝、中断及迟到哈希。 |
+| 18 | 对照主流 DApp 评审上述流程 | 已对照下方评审记录，第 4 轮整体验证待用户体验。 |
+
+第 18 项按[Web3 交互准则](../../approval-flow.md#web3-交互设计准则)复核了从连接到回查的操作顺序。连接页的主按钮从「连接钱包」变为「同意连接」，账户和网络先于同意展示。交易页在发生偏差的字段给出纠正入口，签名时保留摘要，仅在底部提示切到钱包。钱包返回后结果接替等待状态，Codex 可以按原 ID 查回。一个值得在整轮体验中关注的边界是，扩展不提供账户选择窗口时，用户要在扩展里为本站切换或授权账户。[连接与账户选择参考](https://rainbowkit.com/docs/connect-button) · [钱包账户与网络事件](https://eips.ethereum.org/EIPS/eip-1193) · [第 4 轮验收](../../local-trials/v0.1.0/round-04/guide.md)
 
 [本轮范围](spec.md) · [处理方案](design.md)
 

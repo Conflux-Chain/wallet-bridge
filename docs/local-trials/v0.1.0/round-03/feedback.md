@@ -30,7 +30,7 @@
 
 ### 第 15 项验收补充 · 连接页视觉
 
-用户体验 [#136](https://github.com/Conflux-Chain/wallet-bridge/pull/136) 后反馈三处问题，已确认[修订版设计稿](../../../iterations/09-round-three-feedback/design.md#第-15-项--连接时选择账户)，实际页面待复验。
+用户体验 [#136](https://github.com/Conflux-Chain/wallet-bridge/pull/136) 后反馈三处问题，已确认[修订版设计稿](../../../iterations/09-round-three-feedback/design.md#第-15-项--连接时选择账户)并通过实际页面复验。
 
 - 首次打开连接页时，第二张卡片只有「拒绝本次连接」和「连接钱包」两个按钮，留白显得突兀。
 - 仅授权 A 时，「在钱包中选择其他账户」与地址 A 上下错位。
@@ -56,7 +56,9 @@ MCP 对 `uncertain` 结果返回按 ID 查询的方法，结构化结果中的�
 
 本站优先账户改为 B 后，即使 A 仍获授权，绑定 A 的交易也会提示切回并禁用确认。用户采纳此项真实扩展实测作为账户验收。测试全程无需签名。[复测步骤](../../../acceptance.md#钱包切换回归)
 
-### 交互评审建议（待确认）
+### 首次交互评审建议
+
+以下为首次评审时的提议，最终采用的方案及验收见[本轮分步计划](../../../iterations/09-round-three-feedback/plan.md)。
 
 - 连接页和交易页采用一致的主次顺序。卡片底部同排，左侧「拒绝」，右侧主按钮随步骤显示「连接钱包」或「同意连接」。弹窗的 × 只关闭选择器。
 - 在本次连接的地址旁提供「更换账户」。钱包已授权的地址可直接选；新地址需要用户在钱包授权。只在用户主动更换时请求额外权限。[RainbowKit 的账户与网络入口](https://rainbowkit.com/docs/connect-button) · [EIP-1193 账户事件](https://eips.ethereum.org/EIPS/eip-1193)
