@@ -6,8 +6,8 @@
 | 16 | Codex 回查原交易的入口 | [#134](https://github.com/Conflux-Chain/wallet-bridge/pull/134) 已通过用户验收。Windows 打包 MCP 与 Chromium 模拟钱包的三项交易用例各通过三次，包括服务重启后按原 ID 查回迟到哈希，全程只调用一次钱包发送。 |
 | 16 | 同意连接前主动核对本站网络与授权账户 | [#127](https://github.com/Conflux-Chain/wallet-bridge/pull/127) 已通过用户本地验收。[已确认方案](design.md#第-16-项--同意连接前的钱包变化) |
 | 14 | 连接操作卡片底部左拒绝、右连接 | 用户已验收布局，[#135](https://github.com/Conflux-Chain/wallet-bridge/pull/135) 已合并。Windows Chromium 模拟钱包通过 18 项连接回归，在 1280 和 320 像素宽度验证了选择钱包前后的同排顺序。 |
-| 15 | 新连接选择已授权地址或向钱包申请其他账户 | [#136](https://github.com/Conflux-Chain/wallet-bridge/pull/136) 已按用户确认的[单卡片设计](design.md#第-15-项--连接时选择账户)修订，待用户复验。Windows Chromium 模拟钱包已核对桌面与 320 像素的单地址对齐和多地址整行、键盘选择，并覆盖依次绑定 A、B、C，旧交易要求切回 A，以及关闭弹窗、撤销及手动授权。 |
-| 17 | 等待钱包签名时的提示 | 待确认方案 |
+| 15 | 新连接选择已授权地址或向钱包申请其他账户 | 用户已复验首次连接、单账户对齐和多账户整行选择。[#136](https://github.com/Conflux-Chain/wallet-bridge/pull/136) 已合并。Windows Chromium 模拟钱包覆盖了 A、B、C 的独立绑定、授权变化及旧交易切回 A。 |
+| 17 | 等待钱包签名时的提示 | [一句等待提示](design.md#第-17-项--等待钱包签名)已实现，待用户验收。Windows Chromium 模拟钱包已核对单笔审批页和管理页的摘要、动态与静态圆环、拒绝、中断及迟到哈希。 |
 | 18 | 对照主流 DApp 评审上述流程 | 设计准则与测试要求已随 [#125](https://github.com/Conflux-Chain/wallet-bridge/pull/125) 归档 |
 
 [本轮范围](spec.md) · [处理方案](design.md)
