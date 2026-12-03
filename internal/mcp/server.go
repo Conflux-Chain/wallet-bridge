@@ -19,7 +19,9 @@ func approvalPrompt(action, url string, copyLink bool) string {
 
 func Run(ctx context.Context, info buildinfo.Info, dataDir string) error {
 	server := sdk.NewServer(&sdk.Implementation{Name: "wallet-bridge", Version: info.Version}, &sdk.ServerOptions{
-		Instructions: "Present a pending approval link in one short sentence in the user's language. " +
+		Instructions: "Present a pending connection link in one short sentence in the user's language. " +
+			"For each pending transaction, show one Markdown blockquote card in the user's language. Inside the quote, use a heading for Pending signature and the user's intent " +
+			"(use a neutral transaction title if unknown), then a bold funds line following create_transaction's transfer or quote rules, then the network name when known and decimal chain ID. End the card with the original approval link. " +
 			"Use the action as the link label (Connect wallet or Review transaction) and tell the user to open it in the browser with their wallet extension. " +
 			"Mention briefly that they can ask for the full link to copy. Let the user open it. Their chat client controls where links open. " +
 			"If they ask to copy the URL, report an in-app browser, need another browser profile or cannot use a clickable link, " +
@@ -65,9 +67,9 @@ func Run(ctx context.Context, info buildinfo.Info, dataDir string) error {
 	sdk.AddTool(server, &sdk.Tool{
 		Name: "create_transaction", InputSchema: input,
 		Description: "Create one transaction for browser review. Generate a fresh random requestId per intended transaction. Retry with the original ID and inputs. Provide the fixed Session sender and chain. " +
-			"Show the user's intent with the review link immediately. For a plain transfer, highlight the native amount and recipient. " +
-			"For a swap, label estimated spend and receive amounts only from a still-valid quote returned in this conversation by the tool that built this same transaction. " +
-			"If the quote is missing, stale or for another transaction, mark unknown amounts as pending verification and still offer review. " +
+			"Show the pending transaction card immediately. For a plain transfer, show the native amount and recipient address on the funds line. " +
+			"For a swap, show estimated spend → estimated receive together using only a still-valid quote returned in this conversation by the tool that built this same transaction. " +
+			"If the quote is missing, stale or for another transaction, use one line saying the spend and receive amounts need verification and still offer review. " +
 			"Omit irrelevant known zeros, but show zero when it is the user's intended test amount. Use get_transaction to follow the original request. The user confirms sending in the browser wallet.",
 		Annotations: &sdk.ToolAnnotations{IdempotentHint: true, DestructiveHint: new(false)},
 	}, tools.createTransaction)
