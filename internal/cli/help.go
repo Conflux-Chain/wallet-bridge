@@ -24,6 +24,7 @@ Wallet and transactions
   browser revoke      Revoke one or all browser authorizations
 
 Service and agent
+  config              Show or set the idle timeout for new Sessions
   mcp                 Run the MCP server over standard input and output
   service run         Run the local HTTP service in the foreground
   service ensure      Start or reuse the background service

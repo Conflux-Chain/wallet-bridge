@@ -50,15 +50,16 @@ func walletResponse(wallet app.WalletDescriptor) WalletResponse {
 }
 
 type SessionResponse struct {
-	ID           string         `json:"id"`
-	ConnectionID string         `json:"connectionId"`
-	Wallet       WalletResponse `json:"wallet"`
-	Account      string         `json:"account"`
-	ChainID      string         `json:"chainId" example:"0x47"`
-	State        string         `json:"state" enums:"active,closed"`
-	CreatedAt    string         `json:"createdAt" format:"date-time"`
-	LastAccessAt string         `json:"lastAccessAt" format:"date-time"`
-	ClosedAt     string         `json:"closedAt,omitempty" format:"date-time"`
+	ID                string         `json:"id"`
+	ConnectionID      string         `json:"connectionId"`
+	Wallet            WalletResponse `json:"wallet"`
+	Account           string         `json:"account"`
+	ChainID           string         `json:"chainId" example:"0x47"`
+	State             string         `json:"state" enums:"active,closed"`
+	CreatedAt         string         `json:"createdAt" format:"date-time"`
+	IdleTimeoutMillis int64          `json:"idleTimeoutMs" example:"3600000"`
+	LastAccessAt      string         `json:"lastAccessAt" format:"date-time"`
+	ClosedAt          string         `json:"closedAt,omitempty" format:"date-time"`
 }
 
 type ConnectionExecutionRequest struct {
@@ -99,7 +100,7 @@ func connectionResponse(request app.ConnectionRequest) ConnectionResponse {
 func sessionResponse(session app.Session) SessionResponse {
 	result := SessionResponse{
 		ID: session.ID, ConnectionID: session.ConnectionID, Wallet: walletResponse(session.Wallet),
-		Account: session.Account, ChainID: session.ChainID, State: "active", CreatedAt: timestamp(session.CreatedAt), LastAccessAt: timestamp(session.LastAccessAt),
+		Account: session.Account, ChainID: session.ChainID, State: "active", CreatedAt: timestamp(session.CreatedAt), LastAccessAt: timestamp(session.LastAccessAt), IdleTimeoutMillis: session.IdleTimeoutMillis,
 	}
 	if session.ClosedAt != nil {
 		result.State, result.ClosedAt = "closed", timestamp(*session.ClosedAt)

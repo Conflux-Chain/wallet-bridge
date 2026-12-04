@@ -44,7 +44,7 @@ func (s *Store) decideConnectionExecution(ctx context.Context, ref app.Connectio
 	}
 	if request.State == app.ConnectionPending && !now.Before(request.ExpiresAt) {
 		// Deadline decisions remain durable even when a wallet call still waits.
-		result, decision := transitionConnectionInTx(ctx, tx, ref.ConnectionID, app.ConnectionExpired, app.ConnectionCompletion{}, now.UTC().Truncate(time.Millisecond))
+		result, decision := s.transitionConnectionInTx(ctx, tx, ref.ConnectionID, app.ConnectionExpired, app.ConnectionCompletion{}, now.UTC().Truncate(time.Millisecond))
 		if decision != nil {
 			return app.ConnectionRequest{}, decision
 		}
@@ -54,7 +54,7 @@ func (s *Store) decideConnectionExecution(ctx context.Context, ref app.Connectio
 		(request.State != app.ConnectionPending && current.Phase != app.ExecutionFinished) {
 		return commit(request, app.ErrConnectionExecutionConflict)
 	}
-	result, decision := transitionConnectionInTx(ctx, tx, ref.ConnectionID, desired, completion, now.UTC().Truncate(time.Millisecond))
+	result, decision := s.transitionConnectionInTx(ctx, tx, ref.ConnectionID, desired, completion, now.UTC().Truncate(time.Millisecond))
 	if decision != nil && !errors.Is(decision, app.ErrConnectionConflict) {
 		return app.ConnectionRequest{}, decision
 	}

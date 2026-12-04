@@ -20,8 +20,10 @@ func TestConnectionExecutionMigrationPreservesHistory(t *testing.T) {
 	legacy := openConnectionSchema(t, dir, 3)
 	r, ref, now := executionRefFixture(t, legacy, seedMigrationConnection(t, legacy, 0), 0)
 	completed, session := seedMigrationSession(t, legacy, 1)
-	closed, err := legacy.CloseSession(ctx, session.ID, session.LastAccessAt.Add(time.Second))
-	if err != nil {
+	closed := session
+	closedAt := session.LastAccessAt.Add(time.Second)
+	closed.ClosedAt = &closedAt
+	if _, err := legacy.db.Exec("UPDATE sessions SET closed_at=? WHERE id=?", closedAt.UnixMilli(), session.ID); err != nil {
 		t.Fatal(err)
 	}
 	grant, digest := fixture(0)

@@ -167,8 +167,8 @@ func TestTransactionLifecyclePendingProtectsSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Isolate pending-request protection from the renewal performed by create.
-	if _, err := s.db.Exec("UPDATE sessions SET last_access_at = created_at WHERE id = ?", session.ID); err != nil {
+	// Force the idle deadline inside the pending request window.
+	if _, err := s.db.Exec("UPDATE sessions SET idle_timeout_ms = ? WHERE id = ?", time.Minute.Milliseconds(), session.ID); err != nil {
 		t.Fatal(err)
 	}
 	at := req.ExpiresAt.Add(-time.Millisecond)

@@ -154,7 +154,7 @@ func (h *handler) cancelConnection(w http.ResponseWriter, r *http.Request) {
 
 // getSession is an explicit client access, not a browser observation.
 // @Summary Access a Session or its closed history
-// @Description Requires the service Bearer. No body or query parameters. Only an active Session renews its five-minute idle time. Expired or explicitly closed records return state=closed with their original fixed binding and closure time; reading never revives them. GET /connections/{id} does not renew this idle time.
+// @Description Requires the service Bearer. No body or query parameters. Only an active Session renews its configured idle time. Expired or explicitly closed records return state=closed with their original fixed binding and closure time; reading never revives them. GET /connections/{id} does not renew this idle time.
 // @Produce json
 // @Security ServiceBearer
 // @Param id path string true "32-character lowercase hexadecimal Session ID"

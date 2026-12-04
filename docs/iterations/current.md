@@ -1,5 +1,9 @@
 # 当前迭代与交接
 
+## 开发中 · Session 空闲期限
+
+[范围](11-session-timeout/spec.md) · [方案](11-session-timeout/design.md) · [验证与交付](11-session-timeout/plan.md)
+
 ## v0.1.0 · 第 4 轮反馈修复
 
 [本轮范围](10-round-four-feedback/spec.md) · [处理方案](10-round-four-feedback/design.md) · [分步计划](10-round-four-feedback/plan.md) · [原始反馈](../local-trials/v0.1.0/round-04/feedback.md#新反馈)

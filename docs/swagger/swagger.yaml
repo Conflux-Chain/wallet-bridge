@@ -435,6 +435,9 @@ definitions:
         type: string
       id:
         type: string
+      idleTimeoutMs:
+        example: 3600000
+        type: integer
       lastAccessAt:
         format: date-time
         type: string
@@ -2871,8 +2874,8 @@ paths:
   /sessions/{id}:
     get:
       description: Requires the service Bearer. No body or query parameters. Only
-        an active Session renews its five-minute idle time. Expired or explicitly
-        closed records return state=closed with their original fixed binding and closure
+        an active Session renews its configured idle time. Expired or explicitly closed
+        records return state=closed with their original fixed binding and closure
         time; reading never revives them. GET /connections/{id} does not renew this
         idle time.
       parameters:

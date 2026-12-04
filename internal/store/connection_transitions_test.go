@@ -63,7 +63,7 @@ func TestConnectionCompletionPersistsAndReplaysAfterClosure(t *testing.T) {
 	}
 	wantSession := app.Session{
 		ID: completion.SessionID, ConnectionID: request.ID, Wallet: completion.Wallet,
-		Account: completion.Account, ChainID: request.ChainID, CreatedAt: finished, LastAccessAt: finished,
+		Account: completion.Account, ChainID: request.ChainID, IdleTimeoutMillis: app.SessionIdleLifetime.Milliseconds(), CreatedAt: finished, LastAccessAt: finished,
 	}
 	session, err := s.GetSession(ctx, completion.SessionID)
 	if err != nil || !reflect.DeepEqual(session, wantSession) {

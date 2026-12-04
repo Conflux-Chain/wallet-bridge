@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Conflux-Chain/wallet-bridge/internal/app"
+	"github.com/Conflux-Chain/wallet-bridge/internal/settings"
 )
 
 func createLiveSession(t *testing.T, s *Store, index int) (app.ConnectionRequest, app.Session) {
@@ -100,7 +101,7 @@ func TestSessionLifecycleIdleBoundaryAndRestart(t *testing.T) {
 
 func TestSessionLifecycleCloseKeepsHistory(t *testing.T) {
 	ctx := context.Background()
-	for _, offset := range []time.Duration{-time.Minute, time.Minute, 6 * time.Minute} {
+	for _, offset := range []time.Duration{-time.Minute, time.Minute, app.SessionIdleLifetime + time.Minute} {
 		t.Run(offset.String(), func(t *testing.T) {
 			s := openTestStore(t, filepath.Join(t.TempDir(), "data"))
 			request, session := createLiveSession(t, s, 0)
@@ -166,7 +167,7 @@ func TestConnectionSessionExpiryMaintenance(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "data")
 	s := openTestStore(t, dir)
 	due := createPendingConnection(t, s, 0)
-	now := due.CreatedAt.Add(10 * time.Minute)
+	now := due.CreatedAt.Add(app.SessionIdleLifetime + 5*time.Minute)
 	fresh := connectionFixture(1)
 	fresh.CreatedAt, fresh.ExpiresAt = now.Add(-time.Minute), now.Add(4*time.Minute)
 	if err := s.CreateConnectionRequest(ctx, fresh); err != nil {
@@ -346,4 +347,29 @@ func TestSessionLifecycleInvalidTimeAndCanceledContext(t *testing.T) {
 		t.Fatal("invalid maintenance time accepted", err)
 	}
 	assertSessionUnchanged(t, s, session)
+}
+
+func TestConfiguredTimeoutAppliesAtApprovalAndSurvivesRestart(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "data")
+	s := openTestStore(t, dir)
+	_, original := createLiveSession(t, s, 0)
+	if err := settings.SetSessionTimeout(dir, 2*time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	_, short := createLiveSession(t, s, 1)
+	s.Close()
+	s = openTestStore(t, dir)
+	due := short.LastAccessAt.Add(2 * time.Minute)
+	counts, err := s.ExpireConnectionsAndSessions(t.Context(), due)
+	if err != nil || counts.Sessions != 1 {
+		t.Fatal(counts, err)
+	}
+	expired, err := s.AccessSession(t.Context(), short.ID, due)
+	if err != nil || expired.ClosedAt == nil || !expired.ClosedAt.Equal(due) {
+		t.Fatal(expired, err)
+	}
+	resumed, err := s.AccessSession(t.Context(), original.ID, original.LastAccessAt.Add(25*time.Minute))
+	if err != nil || resumed.ClosedAt != nil || resumed.IdleTimeoutMillis != time.Hour.Milliseconds() {
+		t.Fatal(resumed, err)
+	}
 }

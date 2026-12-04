@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Conflux-Chain/wallet-bridge/internal/app"
+	"github.com/Conflux-Chain/wallet-bridge/internal/settings"
 	"modernc.org/sqlite"
 	sqlite3 "modernc.org/sqlite/lib"
 )
@@ -38,7 +39,7 @@ func (s *Store) transitionConnection(ctx context.Context, id string, desired app
 		return app.ConnectionRequest{}, err
 	}
 	defer tx.Rollback()
-	request, decision := transitionConnectionInTx(ctx, tx, id, desired, completion, now)
+	request, decision := s.transitionConnectionInTx(ctx, tx, id, desired, completion, now)
 	if decision != nil && !errors.Is(decision, app.ErrConnectionConflict) {
 		return app.ConnectionRequest{}, decision
 	}
@@ -53,7 +54,7 @@ func (s *Store) transitionConnection(ctx context.Context, id string, desired app
 
 // The caller owns the transaction so execution and connection decisions can be
 // committed together. Only ErrConnectionConflict may accompany a durable result.
-func transitionConnectionInTx(ctx context.Context, tx *sql.Tx, id string, desired app.ConnectionState, completion app.ConnectionCompletion, now time.Time) (app.ConnectionRequest, error) {
+func (s *Store) transitionConnectionInTx(ctx context.Context, tx *sql.Tx, id string, desired app.ConnectionState, completion app.ConnectionCompletion, now time.Time) (app.ConnectionRequest, error) {
 	request, err := scanConnection(tx.QueryRowContext(ctx, connectionSelect+" WHERE r.id = ?", id))
 	if err != nil {
 		return app.ConnectionRequest{}, err
@@ -89,10 +90,14 @@ func transitionConnectionInTx(ctx context.Context, tx *sql.Tx, id string, desire
 		return app.ConnectionRequest{}, err
 	}
 	if state == app.ConnectionSucceeded {
-		_, err := tx.ExecContext(ctx, `INSERT INTO sessions
-(id, connection_id, wallet_kind, wallet_name, wallet_rdns, account, chain_id, created_at, last_access_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, completion.SessionID, id, completion.Wallet.Kind,
-			completion.Wallet.Name, completion.Wallet.RDNS, completion.Account, completion.ChainID, now.UnixMilli(), now.UnixMilli())
+		timeout, err := settings.SessionTimeout(s.dir)
+		if err != nil {
+			return app.ConnectionRequest{}, err
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO sessions
+(id, connection_id, wallet_kind, wallet_name, wallet_rdns, account, chain_id, created_at, last_access_at, idle_timeout_ms)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, completion.SessionID, id, completion.Wallet.Kind,
+			completion.Wallet.Name, completion.Wallet.RDNS, completion.Account, completion.ChainID, now.UnixMilli(), now.UnixMilli(), timeout.Milliseconds())
 		var failure *sqlite.Error
 		if errors.As(err, &failure) && (failure.Code() == sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY || failure.Code() == sqlite3.SQLITE_CONSTRAINT_UNIQUE) {
 			return app.ConnectionRequest{}, app.ErrSessionExists

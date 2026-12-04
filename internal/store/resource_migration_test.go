@@ -180,7 +180,7 @@ func TestConnectionResourceMigrationPreservesV2History(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(closed, sessions[1]) {
 		t.Fatal("migration or access revived closed history", closed, err)
 	}
-	deadline := sessions[2].LastAccessAt.Add(app.SessionIdleLifetime)
+	deadline := sessions[2].LastAccessAt.Add(5 * time.Minute)
 	idle, err := s.AccessSession(ctx, sessions[2].ID, deadline.Add(time.Hour))
 	if err != nil || idle.ClosedAt == nil || !idle.ClosedAt.Equal(deadline) {
 		t.Fatal("migration reset the idle deadline", idle, err)
@@ -223,7 +223,12 @@ func TestConnectionResourceMigrationRollback(t *testing.T) {
 				}
 			}
 			assertMigrationConnection(t, s, request)
-			assertSessionUnchanged(t, s, session)
+			// Inspect the rolled-back v2 schema using its original columns.
+			original, err := scanSession(s.db.QueryRow(`SELECT id, connection_id, wallet_kind, wallet_name, wallet_rdns,
+account, chain_id, created_at, last_access_at, closed_at, 300000 FROM sessions WHERE id=?`, session.ID))
+			if err != nil || !reflect.DeepEqual(original, session) {
+				t.Fatal("legacy Session changed during rollback", original, err)
+			}
 			// Repair only the deliberately invalid fixture, then retry the real step.
 			if stage == "copy" {
 				valid := sessionFixture(request)

@@ -52,8 +52,13 @@ test('MCP reconnects by the original ID and reads the browser consent result', a
     await page.getByRole('button', {name: '连接钱包'}).click();
     await page.getByRole('button', {name: /test\.wallet/}).click();
     await page.getByRole('radio', { name: account }).check();
-    await page.getByRole('button', {name: '同意连接'}).click();
-    await expect(page.getByRole('heading', {name: '已同意连接'})).toBeVisible();
+    await cli(['config', '--session-idle-timeout', '2h']);
+    try {
+      await page.getByRole('button', {name: '同意连接'}).click();
+      await expect(page.getByRole('heading', {name: '已同意连接'})).toBeVisible();
+    } finally {
+      await cli(['config', '--session-idle-timeout', '1h']);
+    }
     const outcome = await call('get_connection', {requestId, copyLink: true});
     expect(outcome.content[0].text).not.toContain('](');
     expect(outcome.content[0].text).not.toContain(origin);
@@ -61,7 +66,7 @@ test('MCP reconnects by the original ID and reads the browser consent result', a
     expect(approved).toMatchObject({ state: 'succeeded', id: requestId, chainId: '0x47', url: locator, sessionId: expect.any(String) });
     const session = { sessionId: approved.sessionId };
     const active = (await call('get_session', session)).structuredContent;
-    expect(active).toMatchObject({ state: 'active', id: session.sessionId, connectionId: requestId, account, chainId: '0x47',
+    expect(active).toMatchObject({ state: 'active', idleTimeoutMs: 7_200_000, id: session.sessionId, connectionId: requestId, account, chainId: '0x47',
       wallet: { name: '测试钱包', rdns: 'test.wallet' } });
     expect((await call('cancel_connection', {requestId})).structuredContent).toEqual(approved);
     const closed = (await call('close_session', session)).structuredContent;

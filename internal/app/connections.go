@@ -8,7 +8,7 @@ import (
 
 const (
 	ConnectionRequestLifetime = 5 * time.Minute
-	SessionIdleLifetime       = 5 * time.Minute
+	SessionIdleLifetime       = time.Hour
 )
 
 type ConnectionState string
@@ -61,14 +61,15 @@ type WalletDescriptor struct {
 }
 
 type Session struct {
-	ID           string
-	ConnectionID string
-	Wallet       WalletDescriptor
-	Account      string
-	ChainID      string
-	CreatedAt    time.Time
-	LastAccessAt time.Time
-	ClosedAt     *time.Time
+	ID                string
+	ConnectionID      string
+	Wallet            WalletDescriptor
+	Account           string
+	ChainID           string
+	CreatedAt         time.Time
+	IdleTimeoutMillis int64
+	LastAccessAt      time.Time
+	ClosedAt          *time.Time
 }
 
 // ConnectionCompletion contains the immutable result of the user's consent.

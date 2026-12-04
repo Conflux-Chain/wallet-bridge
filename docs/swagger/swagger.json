@@ -3221,7 +3221,7 @@
                         "ServiceBearer": []
                     }
                 ],
-                "description": "Requires the service Bearer. No body or query parameters. Only an active Session renews its five-minute idle time. Expired or explicitly closed records return state=closed with their original fixed binding and closure time; reading never revives them. GET /connections/{id} does not renew this idle time.",
+                "description": "Requires the service Bearer. No body or query parameters. Only an active Session renews its configured idle time. Expired or explicitly closed records return state=closed with their original fixed binding and closure time; reading never revives them. GET /connections/{id} does not renew this idle time.",
                 "produces": [
                     "application/json"
                 ],
@@ -4286,6 +4286,10 @@
                 },
                 "id": {
                     "type": "string"
+                },
+                "idleTimeoutMs": {
+                    "type": "integer",
+                    "example": 3600000
                 },
                 "lastAccessAt": {
                     "type": "string",

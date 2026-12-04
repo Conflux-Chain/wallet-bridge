@@ -38,6 +38,9 @@ func Run(args []string, dependencies Dependencies, stdout, stderr io.Writer) int
 		fmt.Fprintln(stdout, usage)
 		return 0
 	}
+	if args[0] == "config" {
+		return runConfig(args[1:], stdout, stderr)
+	}
 	if args[0] == "service" {
 		return runService(args[1:], dependencies, stdout, stderr)
 	}

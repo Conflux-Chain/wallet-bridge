@@ -30,7 +30,7 @@ func sessionFixture(request app.ConnectionRequest) app.Session {
 		ID: "10000000000000000000000000000001", ConnectionID: request.ID,
 		Wallet:  app.WalletDescriptor{Kind: app.WalletEIP6963, Name: "Example Wallet", RDNS: "org.example.wallet"},
 		Account: "0x0000000000000000000000000000000000001234", ChainID: request.ChainID,
-		CreatedAt: created, LastAccessAt: created.Add(time.Second),
+		IdleTimeoutMillis: (5 * time.Minute).Milliseconds(), CreatedAt: created, LastAccessAt: created.Add(time.Second),
 	}
 }
 

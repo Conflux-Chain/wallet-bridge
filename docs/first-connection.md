@@ -68,6 +68,8 @@ wallet-bridge session get <session-id> --json
 wallet-bridge session close <session-id> --json
 ```
 
-查询连接可见状态和原期限。待处理时可用 `cancel` 取消；成功后使用结果中的 `sessionId` 查询钱包、账户和网络，或用 `close` 关闭。关闭后再次查询返回 `closed` 和原绑定。查询有效 Session 会刷新五分钟空闲计时。
+查询连接可见状态和原期限。待处理时可用 `cancel` 取消；成功后使用结果中的 `sessionId` 查询钱包、账户和网络，或用 `close` 关闭。关闭后再次查询返回 `closed` 和原绑定。查询有效 Session 会刷新其空闲计时。
+
+新版 CLI 用 `wallet-bridge config` 查看新 Session 的空闲期限（默认 1 小时）。运行 `wallet-bridge config --session-idle-timeout 2h` 可改为 2 小时，运行同一命令并传入 `1h` 可恢复默认。自定义数据目录时，附上与 MCP 或 CLI 相同的 `--data-dir <绝对路径>`。设置在下次批准连接时生效，正在运行的服务也会读取。已有 Session 保留建立时的期限。
 
 服务停止时命令会自动启动并恢复数据。省略 `--json` 可查看终端文本。自动化脚本可按退出码区分成功（0）、服务或资源错误（1）、用法错误（2）。要手动停止服务，运行 `wallet-bridge service stop` 并沿用同一数据目录。

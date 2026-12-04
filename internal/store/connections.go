@@ -19,7 +19,7 @@ r.state, r.created_at, r.expires_at, r.finished_at, s.id
 FROM connection_requests r LEFT JOIN sessions s ON s.connection_id = r.id`
 
 const sessionSelect = `SELECT id, connection_id, wallet_kind, wallet_name, wallet_rdns,
-account, chain_id, created_at, last_access_at, closed_at FROM sessions`
+account, chain_id, created_at, last_access_at, closed_at, idle_timeout_ms FROM sessions`
 
 func (s *Store) CreateConnectionRequest(ctx context.Context, request app.ConnectionRequest) error {
 	if !validID(request.ID) || strings.TrimSpace(request.ClientName) == "" || !validChainID(request.ChainID) ||
@@ -75,7 +75,7 @@ func scanSession(row interface{ Scan(...any) error }) (app.Session, error) {
 	var created, accessed int64
 	var closed sql.NullInt64
 	err := row.Scan(&session.ID, &session.ConnectionID, &session.Wallet.Kind, &session.Wallet.Name,
-		&session.Wallet.RDNS, &session.Account, &session.ChainID, &created, &accessed, &closed)
+		&session.Wallet.RDNS, &session.Account, &session.ChainID, &created, &accessed, &closed, &session.IdleTimeoutMillis)
 	if errors.Is(err, sql.ErrNoRows) {
 		return app.Session{}, app.ErrSessionNotFound
 	}

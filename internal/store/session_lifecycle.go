@@ -50,7 +50,7 @@ func updateSessionInTx(ctx context.Context, tx *sql.Tx, id string, now time.Time
 	if session.ClosedAt != nil {
 		return session, nil
 	}
-	expires := session.LastAccessAt.Add(app.SessionIdleLifetime)
+	expires := session.LastAccessAt.Add(time.Duration(session.IdleTimeoutMillis) * time.Millisecond)
 	idle := !now.Before(expires)
 	if idle {
 		var protected bool
@@ -118,10 +118,10 @@ WHERE state = 'pending' AND expires_at <= ?`, now.UnixMilli())
 	if err != nil {
 		return app.ConnectionExpiryCounts{}, err
 	}
-	sessions, err := tx.ExecContext(ctx, `UPDATE sessions SET closed_at = last_access_at + ?
-WHERE closed_at IS NULL AND last_access_at <= ? AND NOT EXISTS
+	sessions, err := tx.ExecContext(ctx, `UPDATE sessions SET closed_at = last_access_at + idle_timeout_ms
+WHERE closed_at IS NULL AND last_access_at + idle_timeout_ms <= ? AND NOT EXISTS
 (SELECT 1 FROM transaction_status WHERE session_id = sessions.id AND `+unfinishedTransaction+")",
-		app.SessionIdleLifetime.Milliseconds(), now.UnixMilli()-app.SessionIdleLifetime.Milliseconds(), now.UnixMilli())
+		now.UnixMilli(), now.UnixMilli())
 	if err != nil {
 		return app.ConnectionExpiryCounts{}, err
 	}

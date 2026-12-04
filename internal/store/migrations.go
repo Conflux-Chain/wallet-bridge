@@ -234,6 +234,10 @@ SELECT r.id, r.session_id, r.client_name, r.intent, r.ui_language, r.from_addres
        coalesce(o.outcome, r.state) AS state, coalesce(o.reported_at, r.finished_at) AS finished_at,
        r.handed_off_at, coalesce(o.tx_hash, '') AS tx_hash
 FROM transaction_requests r LEFT JOIN transaction_results o ON o.transaction_id = r.id;
+`, `
+-- Sessions approved before this migration retain their original five-minute idle window.
+ALTER TABLE sessions ADD COLUMN idle_timeout_ms INTEGER NOT NULL DEFAULT 300000 CHECK (idle_timeout_ms > 0);
+CREATE INDEX sessions_by_idle_deadline ON sessions (last_access_at + idle_timeout_ms) WHERE closed_at IS NULL;
 `}
 
 const closeSessionTransactionsV6 = `

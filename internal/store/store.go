@@ -23,7 +23,10 @@ var (
 	ErrUnsupportedJournal = errors.New("unexpected WAL or SHM file; automatic conversion is disabled")
 )
 
-type Store struct{ db *sql.DB }
+type Store struct {
+	db  *sql.DB
+	dir string
+}
 
 var _ app.BrowserGrantStore = (*Store)(nil)
 
@@ -99,7 +102,7 @@ func Open(ctx context.Context, dir string) (*Store, error) {
 		return nil, err
 	}
 	success = true
-	return &Store{db: db}, nil
+	return &Store{db: db, dir: dir}, nil
 }
 
 func (s *Store) Close() error { return s.db.Close() }

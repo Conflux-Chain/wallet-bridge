@@ -54,7 +54,7 @@ func Run(ctx context.Context, info buildinfo.Info, dataDir string) error {
 	}, tools.cancel)
 	sdk.AddTool(server, &sdk.Tool{
 		Name:        "get_session",
-		Description: "Look up a Session by sessionId. Summarize the connection state, fixed wallet name, network (name when known and decimal chain ID) and full account address together. Access renews an active Session's five-minute idle deadline.",
+		Description: "Look up a Session by sessionId. Summarize the connection state, fixed wallet name, network (name when known and decimal chain ID) and full account address together. Access renews an active Session's configured idle deadline.",
 	}, tools.getSession)
 	sdk.AddTool(server, &sdk.Tool{
 		Name:        "close_session",
