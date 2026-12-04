@@ -9,6 +9,83 @@
 - **用自然语言发起操作：** 用户说出“领取质押奖励”等需求，由支持该协议的 Agent 准备交易，省去摸索 DApp 界面的步骤。
 - **官方前端下线后仍有操作入口：** 若合约功能仍可独立调用、地址和接口可核实，用户仍可借助 Agent 和原钱包发起赎回等操作。
 
+## 安装发布版
+
+发布版已包含本机服务和前端页面，无需安装 Go、Node.js 或 npm。打开[最新稳定版](https://github.com/Conflux-Chain/wallet-bridge/releases/latest)，在 **Assets** 中下载适合自己电脑的文件。
+
+| 电脑 | 下载文件 |
+|---|---|
+| Windows x64 | `wallet-bridge-windows-amd64.exe` |
+| Mac（Apple 芯片） | `wallet-bridge-darwin-arm64` |
+| Mac（Intel 芯片） | `wallet-bridge-darwin-amd64` |
+
+### 安装并取得程序路径
+
+在下载文件所在的目录打开终端，运行对应命令。保留这个终端，后面配置 MCP 时会用到变量 `$bridge`。
+
+**Windows PowerShell**
+
+```powershell
+$bridge = .\wallet-bridge-windows-amd64.exe install
+if ($LASTEXITCODE -ne 0) { throw 'Wallet Bridge 安装失败' }
+$bridge
+```
+
+**macOS 终端**（Intel 机型将第一行的 `arm64` 改为 `amd64`）
+
+```sh
+download=./wallet-bridge-darwin-arm64
+chmod u+x "$download" && bridge="$("$download" install)" && echo "$bridge"
+```
+
+看到以 `bin\wallet-bridge.exe` 或 `bin/wallet-bridge` 结尾的绝对路径即安装成功，可以删除下载副本。重复安装内容相同的程序会返回原路径。若已有不同版本，请使用[升级命令](docs/iterations/06-release-upgrade/design.md#运行升级命令)。
+
+### 在图形界面配置 MCP
+
+**Codex 桌面端及提供本地 MCP 表单的客户端**：在 MCP 设置中添加本地服务，按下表填写并保存。聊天应用若只提供服务器 URL 输入框，需要使用它支持的远程接入方式，例如 [ChatGPT 的自定义 MCP 接入](https://developers.openai.com/apps-sdk/deploy/connect-chatgpt/)。
+
+| 字段 | 填写内容 |
+|---|---|
+| 名称 | `wallet_bridge` |
+| 传输方式 | `STDIO` |
+| 命令（Command） | 粘贴安装输出的完整路径，包含文件名，即使有空格也无需另加引号 |
+| 参数（Arguments） | 单独添加一个参数 `mcp` |
+
+**WorkBuddy**：打开「插件 → MCP 服务器 → 配置 MCP」。Windows 用户可以在刚才的 PowerShell 中运行以下命令，将带有本机路径的 JSON 复制到剪贴板。
+
+```powershell
+@{ mcpServers = @{ wallet_bridge = @{ command = $bridge; args = @('mcp') } } } |
+  ConvertTo-Json -Depth 4 | Set-Clipboard
+```
+
+首次配置时粘贴完整 JSON 并保存。已有其他服务时，只将 `wallet_bridge` 条目加入原有的 `mcpServers` 中。手动填写可参考下例，将 `command` 改成安装输出的完整路径（macOS 可直接粘贴路径，Windows 可用正斜杠）。[WorkBuddy 配置指南](https://www.codebuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/MCP-Guide)
+
+```json
+{
+  "mcpServers": {
+    "wallet_bridge": {
+      "command": "C:/Users/YOUR_NAME/AppData/Local/WalletBridge/bin/wallet-bridge.exe",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+### 用 Codex CLI 配置 MCP
+
+已安装 Codex CLI 的用户也可以在刚才的终端中执行以下命令。若已通过图形界面配置，可直接跳到验证步骤。
+
+```sh
+codex mcp add wallet_bridge -- "$bridge" mcp
+codex mcp get wallet_bridge --json
+```
+
+输出中的 `command` 应为安装后的路径，`args` 为 `["mcp"]`。Windows 若找不到 `codex` 命令，也可以从桌面应用定位 CLI。[Windows Git Bash 定位步骤](docs/codex.md#windows-git-bash-定位-codex-cli)
+
+### 验证接入
+
+保存配置后，新开一个 agent 对话，输入「请用 wallet_bridge 查看最近五条钱包活动」。看到 `list_activity` 调用成功并返回活动或空列表，即表示 MCP 已接通。这一步无需连接钱包。接下来可按[首次连接示例](docs/codex.md#验证连接和恢复)用测试账户连接 Conflux eSpace 测试网。
+
 ## 当前状态
 
 进度与待办见[当前迭代](docs/iterations/current.md)。
@@ -36,8 +113,6 @@
 在仓库根目录运行 `go run -tags no_web ./cmd/wallet-bridge --help` 查看各命令用途。将 `--help` 放在子命令之后可查看参数，例如 `go run -tags no_web ./cmd/wallet-bridge transaction send --help` 会列出必填字段、金额单位与费用默认行为。查看帮助只需 Go，命令打印后退出，无需启动服务。
 
 使用 Codex 的开发者可按[Codex 接入指南](docs/codex.md)注册 MCP、发起首次连接，并验证中断后的结果查询。
-
-需要长期使用时，运行下载或构建的程序并加上 `install`，将输出的绝对路径用于 CLI 和 Codex。安装成功后可清理下载副本。[安装位置与隔离测试](docs/iterations/06-release-upgrade/design.md#本机安装)
 
 ### 环境准备
 
