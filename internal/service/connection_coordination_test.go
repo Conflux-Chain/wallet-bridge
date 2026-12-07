@@ -210,7 +210,7 @@ func TestConnectionCoordinationFailureRecovery(t *testing.T) {
 					t.Fatal(err)
 				}
 				defer observer.Close()
-				due := maintenanceRequest(2, time.Now().UTC().Add(-time.Hour).Truncate(time.Millisecond))
+				due := maintenanceRequest(2, time.Now().UTC().Add(-app.SessionIdleLifetime-time.Minute).Truncate(time.Millisecond))
 				if err := observer.CreateConnectionRequest(ctx, due); err != nil {
 					t.Fatal(err)
 				}

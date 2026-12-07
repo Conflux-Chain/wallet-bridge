@@ -163,7 +163,7 @@ func TestTransactionLifecyclePendingProtectsSession(t *testing.T) {
 	s := openTestStore(t, filepath.Join(t.TempDir(), "data"))
 	_, session := createLiveSession(t, s, 0)
 	input := transactionInput(session)
-	req, err := s.CreateTransactionRequest(ctx, input, session.CreatedAt.Add(time.Minute))
+	req, err := s.CreateTransactionRequest(ctx, input, session.CreatedAt.Add(app.SessionIdleLifetime-time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}
