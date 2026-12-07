@@ -98,7 +98,7 @@ func TestTransactionSendReplayAndRestart(t *testing.T) {
 	}
 	s.Close() // The first caller lost its response.
 	s = openTestStore(t, dir)
-	later := req.ExpiresAt.Add(time.Second)
+	later := session.LastAccessAt.Add(app.SessionIdleLifetime + time.Second)
 	counts, err := s.MaintainConnectionState(ctx, later, true)
 	if err != nil || counts.Sessions != 0 || counts.TransactionRequests != 0 {
 		t.Fatal("recovery expired an outstanding send", counts, err)

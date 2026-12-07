@@ -246,7 +246,7 @@ func TestConnectionHTTPSessionHistory(t *testing.T) {
 	if !reflect.DeepEqual(responseJSON[ConnectionResponse](t, w), connection) {
 		t.Fatal("closure changed original connection result")
 	}
-	_, expired := f.seedSession(t, 1, time.Now().Add(-10*time.Minute))
+	_, expired := f.seedSession(t, 1, time.Now().Add(-app.SessionIdleLifetime-time.Minute))
 	w = f.request(t, "GET", "/api/v1/sessions/"+expired.ID, "", controlHeaders(), 200)
 	history := responseJSON[SessionResponse](t, w)
 	if history.State != "closed" || history.ClosedAt != timestamp(expired.LastAccessAt.Add(app.SessionIdleLifetime)) || history.LastAccessAt != timestamp(expired.LastAccessAt) {

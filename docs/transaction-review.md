@@ -15,7 +15,7 @@ npm --prefix web run try:transaction
 
 ## 用 CLI 发起交易
 
-运行上面的 `try:transaction` 会通过 `transaction send --no-open --no-wait --json` 创建一笔示例。要验证默认等待行为，保留示例服务，另开终端进入仓库根目录，把下例中的 Session ID 和临时目录换成示例终端打印的值，在五分钟内执行。Windows PowerShell 使用以下命令。macOS Intel 或 Apple Silicon 将程序路径换成 `./dist/wallet-bridge-darwin-amd64` 或 `./dist/wallet-bridge-darwin-arm64`。
+运行上面的 `try:transaction` 会通过 `transaction send --no-open --no-wait --json` 创建一笔示例。要验证默认等待行为，保留示例服务，另开终端进入仓库根目录，把下例中的 Session ID 和临时目录换成示例终端打印的值，在 Session 有效期内执行。Windows PowerShell 使用以下命令。macOS Intel 或 Apple Silicon 将程序路径换成 `./dist/wallet-bridge-darwin-amd64` 或 `./dist/wallet-bridge-darwin-arm64`。
 
 ```powershell
 ./dist/wallet-bridge-windows-amd64.exe transaction send --session-id "<Session ID>" --chain-id 71 --from 0xabababababababababababababababababababab --to 0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd --value 13 --client-name "Example CLI" --intent "核对 13 个最小单位" --data-dir "<临时数据目录>" --no-open --json

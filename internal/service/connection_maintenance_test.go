@@ -37,7 +37,7 @@ func TestConnectionMaintenanceStartupAndTicks(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	requests := []app.ConnectionRequest{
 		maintenanceRequest(1, now.Add(-10*time.Minute)),
-		maintenanceRequest(2, now.Add(-10*time.Minute)),
+		maintenanceRequest(2, now.Add(-app.SessionIdleLifetime-time.Minute)),
 		maintenanceRequest(3, now.Add(-time.Minute)),
 		maintenanceRequest(4, now.Add(-time.Minute)),
 	}

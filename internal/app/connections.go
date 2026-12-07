@@ -8,7 +8,7 @@ import (
 
 const (
 	ConnectionRequestLifetime = 5 * time.Minute
-	SessionIdleLifetime       = 5 * time.Minute
+	SessionIdleLifetime       = time.Hour
 )
 
 type ConnectionState string

@@ -75,7 +75,7 @@ func TestSessionLifecycleIdleBoundaryAndRestart(t *testing.T) {
 			dir := filepath.Join(t.TempDir(), "data")
 			s := openTestStore(t, dir)
 			request, session := createLiveSession(t, s, 0)
-			expires := session.LastAccessAt.Add(app.SessionIdleLifetime)
+			expires := session.LastAccessAt.Add(time.Hour)
 			got, err := s.AccessSession(ctx, session.ID, expires.Add(offset))
 			want := session
 			if offset < 0 {
@@ -98,9 +98,19 @@ func TestSessionLifecycleIdleBoundaryAndRestart(t *testing.T) {
 	}
 }
 
+func TestCreateTransactionAfterSessionIdleFor25Minutes(t *testing.T) {
+	s := openTestStore(t, filepath.Join(t.TempDir(), "data"))
+	_, session := createLiveSession(t, s, 0)
+	now := session.LastAccessAt.Add(25 * time.Minute)
+	req, err := s.CreateTransactionRequest(t.Context(), transactionInput(session), now)
+	if err != nil || req.State != app.TransactionPending || !req.ExpiresAt.Equal(now.Add(5*time.Minute)) {
+		t.Fatal("expected a pending transaction with five minutes for approval", req, err)
+	}
+}
+
 func TestSessionLifecycleCloseKeepsHistory(t *testing.T) {
 	ctx := context.Background()
-	for _, offset := range []time.Duration{-time.Minute, time.Minute, 6 * time.Minute} {
+	for _, offset := range []time.Duration{-time.Minute, time.Minute, app.SessionIdleLifetime + time.Minute} {
 		t.Run(offset.String(), func(t *testing.T) {
 			s := openTestStore(t, filepath.Join(t.TempDir(), "data"))
 			request, session := createLiveSession(t, s, 0)
@@ -166,7 +176,7 @@ func TestConnectionSessionExpiryMaintenance(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "data")
 	s := openTestStore(t, dir)
 	due := createPendingConnection(t, s, 0)
-	now := due.CreatedAt.Add(10 * time.Minute)
+	now := due.CreatedAt.Add(app.SessionIdleLifetime + 5*time.Minute)
 	fresh := connectionFixture(1)
 	fresh.CreatedAt, fresh.ExpiresAt = now.Add(-time.Minute), now.Add(4*time.Minute)
 	if err := s.CreateConnectionRequest(ctx, fresh); err != nil {

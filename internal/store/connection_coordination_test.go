@@ -173,7 +173,7 @@ func TestConnectionCoordinatorMaintenanceAtomicity(t *testing.T) {
 				s := openTestStore(t, filepath.Join(t.TempDir(), "data"))
 				now := time.Now().UTC().Truncate(time.Millisecond)
 				due := connectionFixture(0)
-				due.CreatedAt = now.Add(-10 * time.Minute)
+				due.CreatedAt = now.Add(-app.SessionIdleLifetime - time.Minute)
 				due.ExpiresAt = due.CreatedAt.Add(app.ConnectionRequestLifetime)
 				if err := s.CreateConnectionRequest(ctx, due); err != nil {
 					t.Fatal(err)
